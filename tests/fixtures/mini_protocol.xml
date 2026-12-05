@@ -1,0 +1,63 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Hand-made test protocol covering the structures of the Bundestag XML that the parser
+     must handle: Befragung (<rede> per question/answer), Fragestunde (speakers without
+     <rede>), a debate speech with Zwischenfrage and Klammervermerk, a Kurzintervention,
+     a speech without redner id, and a session ending after midnight. -->
+<dbtplenarprotokoll wahlperiode="21" sitzung-nr="7" sitzung-datum="14.05.2025" sitzung-start-uhrzeit="13:00" sitzung-ende-uhrzeit="0:45">
+  <sitzungsverlauf>
+    <sitzungsbeginn>
+      <name>Präsidentin Julia Klöckner:</name>
+      <p klasse="J_1">Die Sitzung ist eröffnet.</p>
+    </sitzungsbeginn>
+    <tagesordnungspunkt top-id="Tagesordnungspunkt 1">
+      <p klasse="T_fett">Befragung der Bundesregierung</p>
+      <rede id="ID2100700100">
+        <p klasse="redner"><redner id="1001"><name><vorname>Anna</vorname><nachname>Ministerin</nachname><rolle><rolle_lang>Bundesministerin für Bildung</rolle_lang></rolle></name></redner>Anna Ministerin, Bundesministerin für Bildung:</p>
+        <p klasse="J_1">Wir investieren in Schulen und Hochschulen.</p>
+      </rede>
+      <rede id="ID2100700200">
+        <p klasse="redner"><redner id="1002"><name><vorname>Bernd</vorname><nachname>Beispiel</nachname><fraktion>SPD</fraktion></name></redner>Bernd Beispiel (SPD):</p>
+        <p klasse="J_1">Wann kommt das Geld?</p>
+      </rede>
+    </tagesordnungspunkt>
+    <tagesordnungspunkt top-id="Tagesordnungspunkt 2">
+      <p klasse="T_fett">Fragestunde</p>
+      <p klasse="J">Ich rufe die Frage 1 auf.</p>
+      <p klasse="redner"><redner id="1001"><name><vorname>Anna</vorname><nachname>Ministerin</nachname><rolle><rolle_lang>Bundesministerin für Bildung</rolle_lang></rolle></name></redner>Anna Ministerin:</p>
+      <p klasse="J_1">Die Antwort lautet ja.</p>
+      <name>Präsidentin Julia Klöckner:</name>
+      <p klasse="J">Eine Zusatzfrage.</p>
+      <p klasse="redner"><redner id="1003"><name><vorname>Carla</vorname><nachname>Test</nachname><fraktion>AfD</fraktion></name></redner>Carla Test (AfD):</p>
+      <p klasse="J_1">Warum nicht früher?</p>
+    </tagesordnungspunkt>
+    <tagesordnungspunkt top-id="Tagesordnungspunkt 3">
+      <p klasse="T_NaS">Beratung des Antrags der Fraktion der SPD</p>
+      <name>Präsidentin Julia Klöckner:</name>
+      <p klasse="J">Ich eröffne die Aussprache. Das Wort hat Bernd Beispiel.</p>
+      <rede id="ID2100700300">
+        <p klasse="redner"><redner id="1002"><name><vorname>Bernd</vorname><nachname>Beispiel</nachname><fraktion>SPD</fraktion></name></redner>Bernd Beispiel (SPD):</p>
+        <p klasse="J_1">Sehr geehrte Frau Präsidentin! Liebe Kolleginnen und Kollegen! Wir legen heute einen Antrag vor, der die Schulen stärkt, die Lehrkräfte entlastet und den Kommunen hilft. Das ist überfällig, und das wissen alle hier im Haus.</p>
+        <kommentar>(Beifall bei der SPD sowie bei Abgeordneten der CDU/CSU – Carla Test [AfD]: Das ist doch Unsinn!)</kommentar>
+        <name>Präsidentin Julia Klöckner:</name>
+        <p klasse="J">Gestatten Sie eine Zwischenfrage?</p>
+        <p klasse="redner"><redner id="1003"><name><vorname>Carla</vorname><nachname>Test</nachname><fraktion>AfD</fraktion></name></redner>Carla Test (AfD):</p>
+        <p klasse="J_1">Ist das nicht viel zu teuer?</p>
+        <p klasse="redner"><redner id="1002"><name><vorname>Bernd</vorname><nachname>Beispiel</nachname><fraktion>SPD</fraktion></name></redner>Bernd Beispiel (SPD):</p>
+        <p klasse="J_1">Nein, das ist es nicht, denn jeder Euro in Bildung zahlt sich aus. Vielen herzlichen Dank für Ihre Aufmerksamkeit.</p>
+        <kommentar>(Beifall bei der SPD)</kommentar>
+        <name>Präsidentin Julia Klöckner:</name>
+        <p klasse="J">Zu einer Kurzintervention erteile ich Carla Test das Wort.</p>
+      </rede>
+      <rede id="ID2100700400">
+        <p klasse="redner"><redner id="1003"><name><vorname>Carla</vorname><nachname>Test</nachname><fraktion>AfD</fraktion></name></redner>Carla Test (AfD):</p>
+        <p klasse="J_1">Kurz gesagt: Dieser Antrag kostet Milliarden, bringt wenig und belastet die Länder, die schon heute am Limit sind. Wir lehnen ihn deshalb ab, und zwar mit guten Gründen, die ich Ihnen gern noch einmal im Ausschuss erläutere, wenn Sie zuhören wollen.</p>
+      </rede>
+      <rede id="ID2100700500">
+        <p klasse="redner"><redner id=""><name><vorname>Dora</vorname><nachname>Ohneid</nachname><fraktion>BÜNDNIS 90/DIE
+                GRÜNEN</fraktion></name></redner>Dora Ohneid (BÜNDNIS 90/DIE GRÜNEN):</p>
+        <p klasse="J_1">Liebe Kolleginnen und Kollegen, wir unterstützen den Antrag, weil er Schulen stärkt, und wir wünschen uns mehr Tempo bei der Umsetzung in den Ländern, damit die Mittel nicht wieder jahrelang liegen bleiben, sondern dort ankommen, wo sie gebraucht werden.</p>
+        <kommentar>(Lachen bei der AfD)</kommentar>
+      </rede>
+    </tagesordnungspunkt>
+  </sitzungsverlauf>
+</dbtplenarprotokoll>

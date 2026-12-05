@@ -1,0 +1,18 @@
+# raw corpus extracts are reproducible and large
+data/raw/
+__pycache__/
+*.pyc
+.Rhistory
+.DS_Store
+.pytest_cache/
+# derived DB is rebuilt by the pipeline (see README)
+data/*.sqlite
+dist/
+.venv/
+# local Claude Code settings
+.claude/
+
+# internal planning, a separate local git repo that is never pushed
+intern/
+# private drafts (contain personal data)
+*.docx

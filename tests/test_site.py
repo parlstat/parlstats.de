@@ -1,0 +1,133 @@
+"""Checks on the built site (dist/site, make site): stable URLs, link previews, no dead links.
+
+Skipped when the site has not been built. Run with `make test-site` after `make site`.
+"""
+
+from __future__ import annotations
+
+import re
+from functools import lru_cache
+
+import pytest
+from PIL import Image
+
+from conftest import ROOT
+
+SITE_DIR = ROOT / "dist" / "site"
+SITE = "https://parlstats.de"
+
+pytestmark = pytest.mark.skipif(not (SITE_DIR / "sitemap.xml").exists(), reason="dist/site fehlt (make site)")
+
+
+@lru_cache
+def pages() -> dict[str, str]:
+    """URL path ('jahr/2026/meiste-reden/') -> HTML of every generated page."""
+    out = {}
+    for f in SITE_DIR.rglob("index.html"):
+        rel = f.parent.relative_to(SITE_DIR).as_posix()
+        out["" if rel == "." else rel + "/"] = f.read_text(encoding="utf-8")
+    return out
+
+
+def meta(page: str, prop: str) -> str | None:
+    m = re.search(rf'<meta (?:property|name)="{re.escape(prop)}" content="([^"]*)"', page)
+    return m.group(1) if m else None
+
+
+def test_site_files():
+    for name in ("index.html", "404.html", "robots.txt", "sitemap.xml", "og.png", "kacheln/index.html",
+                 "impressum.html", "datenschutz.html", "data/stats.json", "css/pages.css"):
+        assert (SITE_DIR / name).exists(), name
+    assert (SITE_DIR / "CNAME").read_text().strip() == "parlstats.de"
+    assert "Sitemap: https://parlstats.de/sitemap.xml" in (SITE_DIR / "robots.txt").read_text()
+
+
+def test_sitemap_urls_exist():
+    urls = re.findall(r"<loc>([^<]+)</loc>", (SITE_DIR / "sitemap.xml").read_text(encoding="utf-8"))
+    assert len(urls) == len(set(urls)) > 1000
+    missing = [u for u in urls if u.removeprefix(SITE + "/") not in pages()]
+    assert not missing, missing[:5]
+
+
+def test_expected_paths():
+    for path in ("jahr/2026/", "jahr/2026/meiste-reden/", "jahr/2026/meiste-reden/spd/", "wp/21/sitzungstage/",
+                 "pj/2025-26/lauteste-fraktion/", "abgeordnete/11003231/"):
+        assert path in pages(), path
+
+
+@pytest.mark.parametrize("kind", ["jahr/", "wp/", "pj/", "abgeordnete/"])
+def test_link_preview_tags(kind):
+    checked = 0
+    for path, page in pages().items():
+        if not path.startswith(kind) or (kind != "abgeordnete/" and path.count("/") < 3):  # skip period overviews
+            continue
+        url = f"{SITE}/{path}"
+        assert f'<link rel="canonical" href="{url}">' in page, path
+        assert meta(page, "og:url") == url
+        assert meta(page, "og:image") == f"{url}kachel.png"
+        assert meta(page, "twitter:card") == "summary_large_image"
+        assert meta(page, "og:title") and meta(page, "og:description"), path
+        assert (SITE_DIR / path / "kachel.png").exists(), path
+        checked += 1
+    assert checked > 50
+
+
+def test_preview_images_have_og_size():
+    for path in ("og.png", "jahr/2026/meiste-reden/kachel.png", "abgeordnete/11003231/kachel.png"):
+        with Image.open(SITE_DIR / path) as im:
+            assert im.size == (1200, 630), path
+
+
+def test_no_dead_internal_links():
+    dead = set()
+    for path, page in pages().items():
+        for href in re.findall(r'(?:href|src)="(/[^"#]*)', page):
+            target = href.split("?")[0].lstrip("/")          # /?wp=21 = dashboard (index.html)
+            if target == "" or target in pages():
+                continue
+            if not (SITE_DIR / target).is_file():
+                dead.add(f"{path} -> {href}")
+    assert not dead, sorted(dead)[:10]
+
+
+def test_dashboard_links_use_query():
+    page = (SITE_DIR / "jahr" / "2026" / "meiste-woerter" / "spd" / "index.html").read_text(encoding="utf-8")
+    assert 'href="/?jahr=2026&amp;f=spd&amp;m=meiste-woerter"' in page
+    assert not any('href="/#' in p for p in pages().values())
+
+
+def test_404_is_not_indexed():
+    assert 'name="robots" content="noindex"' in (SITE_DIR / "404.html").read_text(encoding="utf-8")
+
+
+def test_assets_are_versioned():
+    """CSS/JS carry ?v=<hash> (cache busting after updates), also the imports between modules."""
+    index = (SITE_DIR / "index.html").read_text(encoding="utf-8")
+    m = re.search(r'src="js/app\.js\?v=(\w+)"', index)
+    assert m, "app.js ohne Versionskennung"
+    app = (SITE_DIR / "js" / "app.js").read_text(encoding="utf-8")
+    assert f'from "./tiles.js?v={m.group(1)}"' in app
+    page = (SITE_DIR / "jahr" / "2026" / "meiste-reden" / "index.html").read_text(encoding="utf-8")
+    assert f'href="/css/pages.css?v={m.group(1)}"' in page and f'src="/js/share-page.js?v={m.group(1)}"' in page
+
+
+GOATCOUNTER = '<script data-goatcounter="https://parlstats.goatcounter.com/count" async src="https://gc.zgo.at/count.js">'
+
+
+def test_visitor_count_on_every_page():
+    """GoatCounter on all pages (datenschutz.html, section 5); the dashboard counts itself."""
+    for path, page in pages().items():
+        assert GOATCOUNTER in page, f"Zählskript fehlt: /{path}"
+    index = (SITE_DIR / "index.html").read_text(encoding="utf-8")
+    assert "window.goatcounter = { no_onload: true }" in index
+    for name in ("impressum.html", "datenschutz.html", "404.html"):
+        assert GOATCOUNTER in (SITE_DIR / name).read_text(encoding="utf-8"), name
+
+
+def test_feedback_and_error_report():
+    page = pages()["jahr/2026/meiste-reden/"]
+    assert 'href="mailto:kontakt@parlstats.de">Feedback</a>' in page
+    m = re.search(r'<p class="tile-report">Fehler gefunden\? <a href="(mailto:[^"]+)">', page)
+    assert m, "Link „Kachel melden“ fehlt"
+    assert m.group(1).startswith("mailto:kontakt@parlstats.de?subject=Fehler%20in%20Kachel")
+    assert "meiste-reden" in m.group(1)

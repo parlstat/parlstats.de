@@ -1,0 +1,4 @@
+Inter — Copyright 2020 The Inter Project Authors (https://github.com/rsms/inter)
+Source Serif 4 — Copyright 2014–2021 Adobe (http://www.adobe.com/), with Reserved Font Name 'Source'
+All licensed under the SIL Open Font License, Version 1.1: https://openfontlicense.org
+Modified Versions in web/fonts/ (Source Serif 4 renamed to 'ParlStats Serif' because of the Reserved Font Name); full license: web/fonts/OFL.txt

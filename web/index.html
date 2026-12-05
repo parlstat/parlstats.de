@@ -1,0 +1,188 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ParlStats – Statistiken aus dem Parlamentsalltag</title>
+  <meta name="description" content="Jahresrückblick für den Deutschen Bundestag: Wer redet am meisten, wer ruft dazwischen, wie lang sind die Sitzungstage? Statistiken zum Filtern und Teilen.">
+  <link rel="canonical" href="https://parlstats.de/">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="ParlStats">
+  <meta property="og:locale" content="de_DE">
+  <meta property="og:title" content="ParlStats – Statistiken aus dem Parlamentsalltag">
+  <meta property="og:description" content="Wer redet am meisten, wer ruft dazwischen, wie lang sind die Sitzungstage? Statistiken zum Deutschen Bundestag zum Filtern und Teilen.">
+  <meta property="og:url" content="https://parlstats.de/">
+  <meta property="og:image" content="https://parlstats.de/og.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="fonts/fonts.css">
+  <link rel="stylesheet" href="css/style.css">
+  <script>window.goatcounter = { no_onload: true };  // counted in app.js (countView)</script>
+  <script data-goatcounter="https://parlstats.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</head>
+<body>
+  <header class="hero">
+    <div class="wrap">
+      <div class="brand">
+        <span class="brand-mark" id="brand-mark"></span>
+        <h1 class="wordmark">ParlStats</h1>
+        <p class="claim">Statistiken aus dem Parlamentsalltag</p>
+      </div>
+      <p class="lede">Wer hat am meisten geredet, wer am häufigsten dazwischengerufen, und wie lang wurde es nachts? Ausgewertet aus den Plenarprotokollen des Deutschen Bundestages, zum Selbstfiltern und Teilen.</p>
+    </div>
+  </header>
+
+  <nav class="filters" aria-label="Filter">
+    <div class="wrap filter-row">
+      <div class="fgroup fg-type">
+        <span class="flabel" id="lbl-type">Zeiteinheit</span>
+        <div class="seg" role="radiogroup" aria-labelledby="lbl-type" id="period-type">
+          <button role="radio" data-type="lp">Wahlperiode</button>
+          <button role="radio" data-type="parl_year">Parlamentsjahr</button>
+          <button role="radio" data-type="year">Kalenderjahr</button>
+        </div>
+      </div>
+      <label class="fgroup"><span class="flabel">Zeitraum</span><select id="period-key"></select></label>
+      <label class="fgroup"><span class="flabel">Fraktion</span><select id="faction"></select></label>
+      <div class="fgroup">
+        <span class="flabel" id="lbl-gov">Regierung</span>
+        <label class="pill-check" title="Reden von Regierungsmitgliedern mitzählen (bei Fraktionen: der Fraktion ihrer Partei zugerechnet)">
+          <input type="checkbox" id="include-gov" checked aria-describedby="lbl-gov"> mitzählen
+        </label>
+      </div>
+    </div>
+    <div class="wrap"><p id="period-note" class="period-note" role="status" hidden></p></div>
+  </nav>
+
+  <main class="wrap">
+
+    <section id="profile" hidden aria-live="polite"></section>
+
+    <section id="highlights" aria-labelledby="h-highlights">
+      <h2 id="h-highlights">Highlights</h2>
+      <div class="cards" id="highlight-cards"></div>
+    </section>
+
+    <section id="speakers" aria-labelledby="h-speakers">
+      <div class="section-head">
+        <h2 id="h-speakers">Redner:innen</h2>
+        <button class="share-btn icon" id="share-speakers" aria-label="Rangliste teilen" title="Teilen"></button>
+      </div>
+      <div class="chips" id="speaker-metrics" role="tablist" aria-label="Kennzahl"></div>
+      <p class="metric-desc" id="speaker-desc"></p>
+      <ol class="ranking" id="speaker-ranking"></ol>
+    </section>
+
+    <section id="plenum" aria-labelledby="h-plenum">
+      <div class="section-head">
+        <h2 id="h-plenum">Gesamtplenum</h2>
+      </div>
+      <div class="kpis" id="plenum-kpis"></div>
+      <figure class="chart-card">
+        <figcaption>
+          <strong>Wörter pro Sitzungstag</strong>
+          <span>Gesprochene Wörter aller Redebeiträge (ohne Präsidium), je Sitzungstag</span>
+        </figcaption>
+        <div class="timeline" id="timeline"></div>
+      </figure>
+      <div class="cards" id="plenum-cards"></div>
+    </section>
+
+    <section id="factions" aria-labelledby="h-factions">
+      <div class="section-head">
+        <h2 id="h-factions">Fraktionen</h2>
+        <button class="share-btn icon" id="share-factions" aria-label="Fraktionsvergleich teilen" title="Teilen"></button>
+      </div>
+      <figure class="chart-card">
+        <figcaption>
+          <strong>Berliner Stunde: Redeanteil und Sitzanteil</strong>
+          <span>Anteil der gesprochenen Wörter in Debatten im Vergleich zum durchschnittlichen Anteil der Sitze im Zeitraum</span>
+        </figcaption>
+        <div class="legend" id="bs-legend">
+          <span><i class="sw sw-solid"></i>Redeanteil</span>
+          <span><i class="sw sw-seat"></i>Sitzanteil</span>
+        </div>
+        <div class="bs-chart" id="bs-chart"></div>
+      </figure>
+      <div class="table-wrap">
+        <table class="data" id="faction-table"></table>
+      </div>
+      <div class="cards" id="faction-cards"></div>
+    </section>
+
+    <section id="persons" aria-labelledby="h-persons">
+      <div class="section-head">
+        <h2 id="h-persons">Abgeordnete</h2>
+        <span class="metric-desc" id="person-count"></span>
+      </div>
+      <p class="metric-desc">Alle Personen mit Redebeiträgen oder Zwischenrufen im gewählten Zeitraum. Ein Klick öffnet den Steckbrief.</p>
+      <label class="field search"><span>Name suchen</span><input type="search" id="person-search" placeholder="z. B. Lötzsch" autocomplete="off"></label>
+      <ul class="person-list" id="person-list"></ul>
+    </section>
+
+    <section id="gallery-section" aria-labelledby="h-gallery">
+      <div class="section-head">
+        <h2 id="h-gallery">Alle Kacheln</h2>
+        <button class="share-btn" id="gallery-toggle" aria-expanded="false">Galerie anzeigen</button>
+      </div>
+      <p class="metric-desc">Alle Social-Media-Kacheln für die aktuelle Auswahl. Ein Klick öffnet die Kachel zum Herunterladen.</p>
+      <div id="gallery-wrap" hidden>
+        <div class="gallery-controls">
+          <label class="field"><span>Format</span><select id="gallery-format"></select></label>
+        </div>
+        <div class="gallery" id="gallery"></div>
+      </div>
+    </section>
+
+    <section id="methode" aria-labelledby="h-methode">
+      <h2 id="h-methode">Daten &amp; Methode</h2>
+      <div class="prose">
+        <p>Grundlage sind die <span id="sources"></span>. Ausgewertet sind alle Sitzungen vom <span id="cov-start"></span> bis zum <span id="cov-end"></span>; neue Protokolle kommen laufend hinzu.</p>
+        <ul>
+          <li><strong>Rede:</strong> zusammenhängender Beitrag einer Person, auch wenn er durch Zwischenfragen oder Hinweise des Präsidiums unterbrochen wird. Beiträge unter 50 Wörtern, Kurzinterventionen, Erwiderungen sowie Fragen und Antworten in Fragestunde und Regierungsbefragung werden getrennt gezählt.</li>
+          <li><strong>Wörter</strong> sind Wörter ohne Satzzeichen. Die <strong>Redezeit</strong> einzelner Reden ist geschätzt (≈ 120 Wörter pro Minute), weil die Protokolle keine Zeitstempel je Rede enthalten. Die <strong>Sitzungsdauer</strong> stammt aus den Beginn- und Schlusszeiten der Protokolle.</li>
+          <li><strong>Zwischenrufe</strong> werden aus den Klammervermerken der Protokolle gelesen. Namentliche Rufe zählen für die Person und ihre Fraktion, Zurufe einer ganzen Fraktion („Zurufe von der SPD") nur für die Fraktion.</li>
+          <li><strong>Fragen</strong> sind Zwischenfragen in Debatten und Fragen von Abgeordneten in Fragestunde und Regierungsbefragung.</li>
+          <li><strong>Berliner Stunde:</strong> Im Bundestag wird Redezeit nach Fraktionsstärke verteilt. Verglichen wird der Wortanteil in Debatten mit dem tagesgenauen Sitzanteil. Ist die Option „Regierungsmitglieder einbeziehen" aktiv, werden Reden von Regierungsmitgliedern der Fraktion ihrer Partei zugerechnet.</li>
+          <li>Reden, Zwischenfragen und Rednerinnen und Redner sind in den Protokollen ausgezeichnet. Kurzinterventionen, Zwischenrufe und Beifall werden automatisch aus dem Text gelesen. Für die 19. WP weicht die Zahl der Reden um weniger als 1 % von der manuell geprüften GermaParl-Annotation ab. Fraktionszugehörigkeit und Sitzverteilung kommen aus den Stammdaten der Abgeordneten.</li>
+          <li><strong>Ältere Wahlperioden:</strong> Die Protokolle bis 2017 (1. bis 18. Wahlperiode) liegen beim Bundestag nicht als strukturiertes XML vor. Sie werden aus dem <a href="https://polmine.github.io/corpora/">GermaParl-Korpus des PolMine-Projekts</a> (v2.1.0, <a href="https://doi.org/10.5281/zenodo.12794676">doi:10.5281/zenodo.12794676</a>, CC BY-SA 4.0) ergänzt; das Korpus dient außerdem als Prüfmaßstab für die Auswertung der 19. Wahlperiode. Herzlichen Dank an Andreas Blätte, Christoph Leonhardt und alle anderen im PolMine-Projekt für ihre großartige Arbeit an GermaParl.</li>
+        </ul>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-foot">
+    <div class="wrap">ParlStats · unabhängiges Projekt, kein Angebot des Deutschen Bundestages · Daten: <span id="credit"></span> · <span id="generated"></span> · <a href="kacheln/">Alle Kacheln</a> · <a href="mailto:kontakt@parlstats.de">Feedback</a> · <a href="impressum.html">Impressum</a> · <a href="datenschutz.html">Datenschutz</a></div>
+  </footer>
+
+  <div class="tooltip" id="tooltip" role="tooltip" hidden></div>
+
+  <dialog id="tile-dialog" aria-labelledby="tile-title">
+    <form method="dialog" class="dialog-inner">
+      <div class="dialog-head">
+        <h3 id="tile-title">Kachel teilen</h3>
+        <button class="icon-btn" value="close" aria-label="Schließen">✕</button>
+      </div>
+      <div class="dialog-body">
+        <div class="preview"><canvas id="tile-canvas"></canvas></div>
+        <div class="dialog-side">
+          <fieldset class="formats" id="tile-formats"><legend>Format</legend></fieldset>
+          <label class="field"><span>Text zum Posten</span><textarea id="tile-caption" rows="5"></textarea></label>
+          <label class="field"><span>Link</span><input id="tile-link" type="url" readonly></label>
+          <div class="dialog-actions">
+            <button type="button" class="primary share-main" id="tile-share" aria-label="Teilen" title="Teilen"></button>
+            <button type="button" id="tile-copy">Text und Link kopieren</button>
+            <button type="button" id="tile-download">PNG herunterladen</button>
+          </div>
+          <p class="tile-status" id="tile-status" role="status" aria-live="polite"></p>
+          <p class="tile-report">Fehler gefunden? <a id="tile-report" href="mailto:kontakt@parlstats.de">Kachel melden</a></p>
+        </div>
+      </div>
+    </form>
+  </dialog>
+
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>
