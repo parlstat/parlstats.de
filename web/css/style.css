@@ -213,7 +213,9 @@ table.data tr:last-child td { border-bottom: 0; }
 dialog { border: 0; border-radius: 6px; padding: 0; background: var(--surface); color: var(--text); width: min(960px, calc(100vw - 24px)); max-height: calc(100vh - 24px); }
 dialog::backdrop { background: rgb(0 0 0 / 0.55); }
 .dialog-inner { padding: 20px; }
-.dialog-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
+/* the head stays visible while the dialog scrolls (phones), so the close button is always in reach */
+.dialog-head { display: flex; justify-content: space-between; align-items: center; position: sticky; top: 0; z-index: 1;
+  background: var(--surface); margin: -20px -20px 12px; padding: 14px 20px 10px; border-bottom: 1px solid var(--border); }
 .icon-btn { border: 0; background: var(--surface-2); color: var(--text); width: 36px; height: 36px; border-radius: 4px; cursor: pointer; font-size: 1rem; }
 .dialog-body { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: 20px; }
 .preview { background: var(--surface-2); border-radius: 4px; display: flex; justify-content: center; align-items: center; padding: 12px; min-height: 280px; }

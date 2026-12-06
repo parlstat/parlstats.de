@@ -76,8 +76,10 @@ test:
 	python3 -m pytest tests --ignore=tests/e2e -q
 	node --test tests/js/*.test.mjs
 
+# e2e: smoke test and tile check (pytest), navigation as a reader takes it (node, Chrome DevTools Protocol)
 test-e2e:
 	python3 -m pytest tests/e2e -q
+	node --test --test-force-exit tests/e2e/*.test.mjs
 
 # checks on the built site (make site first)
 test-site:

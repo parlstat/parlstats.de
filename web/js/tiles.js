@@ -60,13 +60,15 @@ function fitFont(ctx, text, weight, family, maxSize, maxWidth, minSize = 24) {
 }
 
 /**
- * tile = { headline, who, big, unit, sub, listHead, list: [{label, value, share|raw, fc}], listStart }
+ * tile = { headline, who, big, unit, sub, listHead, list: [{label, value, share|raw, fc}], listStart, foot }
  * Read as one statement without any context (intern/marke.md, „Kacheltexte“): the band carries the
  * brand only; headline = sentence with Bundestag and period, who = person/faction it names,
- * big + unit (the number), sub (what exactly was counted).
+ * big + unit (the number), sub (what exactly was counted), foot (the sessions counted and the source:
+ * a tile travels without the page, so it carries its own period and date range).
  * fc = faction index, colours the bar.
  * brand = project colour (style.css --brand).
  * numbered: false drops the "1." prefix (lists that are not rankings).
+ * Returns what had to be left out (truncated lines, list rows that did not fit), for the tile check.
  */
 export function renderTile(canvas, tile, formatKey = "square", brand = "#1e2463") {
   const { w, h } = FORMATS[formatKey];
@@ -88,6 +90,7 @@ export function renderTile(canvas, tile, formatKey = "square", brand = "#1e2463"
   let y = pad + 34 * s;
   const maxW = w - pad * 2;
 
+  const report = { cut: [], rows: 0 };
   // band: picture mark + "ParlStats.de", white, vertically centred in the band
   drawBrand(ctx, pad, (pad + 58 * s) / 2 + 25 * s, s, "#ffffff");
   // story: start the content block in the upper third so the tile feels balanced
@@ -98,13 +101,16 @@ export function renderTile(canvas, tile, formatKey = "square", brand = "#1e2463"
   ctx.font = `700 ${headSize}px ${BODY}`;
   ctx.fillStyle = brand;
   if (formatKey !== "story") y += (wide ? 0 : 10) * s;
-  for (const line of wrap(ctx, tile.headline, maxW).slice(0, 3)) { ctx.fillText(line, pad, y); y += headSize * 1.2; }
+  const headLines = wrap(ctx, tile.headline, maxW);
+  if (headLines.length > 3) report.cut.push(`headline: ${headLines.length} Zeilen`);
+  for (const line of headLines.slice(0, 3)) { ctx.fillText(line, pad, y); y += headSize * 1.2; }
   ctx.fillStyle = INK;
   // who: the person or faction the sentence is about
   if (tile.who) {
     const whoSize = fitFont(ctx, tile.who, 700, BODY, (wide ? 50 : 60) * s, maxW);
     y += whoSize * (wide ? 0.25 : 0.4);
     ctx.font = `700 ${whoSize}px ${BODY}`;
+    if (ctx.measureText(tile.who).width > maxW + 1) report.cut.push("who: zu breit");
     ctx.fillText(tile.who, pad, y);
     y += whoSize * 0.3;
   }
@@ -142,7 +148,9 @@ export function renderTile(canvas, tile, formatKey = "square", brand = "#1e2463"
     ctx.font = `500 ${subSize}px ${BODY}`;
     ctx.fillStyle = MUTED;
     const sub = tile.sub.charAt(0).toUpperCase() + tile.sub.slice(1);
-    for (const line of wrap(ctx, sub, maxW).slice(0, 3)) { ctx.fillText(line, pad, y); y += subSize * 1.3; }
+    const subLines = wrap(ctx, sub, maxW);
+    if (subLines.length > 3) report.cut.push(`sub: ${subLines.length} Zeilen`);
+    for (const line of subLines.slice(0, 3)) { ctx.fillText(line, pad, y); y += subSize * 1.3; }
     y += 24 * s;
     ctx.fillStyle = INK;
   }
@@ -156,10 +164,12 @@ export function renderTile(canvas, tile, formatKey = "square", brand = "#1e2463"
       ctx.fillStyle = INK;
       y += 30 * s;
     }
-    const footSpace = 50 * s;
+    const footSpace = (tile.foot ? 90 : 50) * s;
     const avail = h - y - footSpace;
     const rows = tile.list.slice(0, Math.max(1, Math.min(tile.list.length, Math.floor(avail / (78 * s)))));
     const rowH = Math.min((formatKey === "story" ? 130 : 96) * s, avail / rows.length);
+    report.rows = avail >= 60 * s ? rows.length : 0;
+    if (!report.rows) report.cut.push("list: kein Platz");
     const maxVal = tile.maxVal ?? Math.max(...rows.map((r) => r.share ?? r.raw ?? 1));   // maxVal: fixed scale (e.g. percentiles)
     rows.forEach((r, i) => {
       const ry = y + i * rowH;
@@ -178,6 +188,18 @@ export function renderTile(canvas, tile, formatKey = "square", brand = "#1e2463"
       ctx.fillStyle = INK;
     });
   }
+  if (y > h - (tile.foot ? 70 : 30) * s && !(tile.list && tile.list.length)) report.cut.push("Text läuft in die Fußzeile");
+
+  // foot: sessions counted and source, small, at the bottom edge
+  if (tile.foot) {
+    const footSize = fitFont(ctx, tile.foot, 500, BODY, (wide ? 22 : 24) * s, maxW, 12);
+    ctx.font = `500 ${footSize}px ${BODY}`;
+    ctx.fillStyle = MUTED;
+    if (ctx.measureText(tile.foot).width > maxW + 1) report.cut.push("foot: zu breit");
+    ctx.fillText(tile.foot, pad, h - pad * 0.5);
+    ctx.fillStyle = INK;
+  }
+  return report;
 }
 
 // brand lockup, left-aligned: picture mark + domain as wordmark, the mark's feet on the baseline

@@ -92,7 +92,7 @@ def test_no_dead_internal_links():
 
 def test_dashboard_links_use_query():
     page = (SITE_DIR / "jahr" / "2026" / "meiste-woerter" / "spd" / "index.html").read_text(encoding="utf-8")
-    assert 'href="/?jahr=2026&amp;f=spd&amp;m=meiste-woerter"' in page
+    assert 'href="/?jahr=2026&amp;f=spd&amp;m=meiste-woerter#speakers"' in page
     assert not any('href="/#' in p for p in pages().values())
 
 
@@ -131,3 +131,24 @@ def test_feedback_and_error_report():
     assert m, "Link „Kachel melden“ fehlt"
     assert m.group(1).startswith("mailto:kontakt@parlstats.de?subject=Fehler%20in%20Kachel")
     assert "meiste-reden" in m.group(1)
+
+
+TILE_PAGE = re.compile(r"^(jahr|wp|pj)/[^/]+/[a-z0-9-]+/([a-z0-9-]+/)?$")
+
+
+def test_tile_pages_lead_back_and_on():
+    """Every tile page: way back to the period overview, previous/next, dashboard at the right section."""
+    tile_pages = {p: h for p, h in pages().items() if TILE_PAGE.match(p) and 'class="tile-figure"' in h}
+    assert len(tile_pages) > 1000
+    for path, page in tile_pages.items():
+        pager = re.search(r'<nav class="pager"[^>]*>(.*?)</nav>', page, re.S)
+        assert pager, f"{path}: keine Blätter-Navigation"
+        links = re.findall(r'<a class="btn"(?: rel="(prev|next)")? href="/([^"]*)"', pager.group(1))
+        assert [rel for rel, _ in links] == ["prev", "", "next"], f"{path}: {links}"
+        period = "/".join(path.split("/")[:2]) + "/"
+        assert links[1][1] == period, f"{path}: Übersicht führt nach {links[1][1]}"
+        for _, target in links:
+            assert target in pages(), f"{path}: {target} fehlt"
+        assert re.search(r'<nav class="crumbs"[^>]*><a href="/">Start</a>', page), f"{path}: Pfad fehlt"
+        dash = re.search(r'<a class="btn primary" href="/(\?[^"]*)">Im Dashboard ansehen</a>', page)
+        assert dash and re.search(r"#(speakers|plenum|factions)$", dash.group(1)), f"{path}: {dash and dash.group(1)}"

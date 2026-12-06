@@ -181,10 +181,23 @@ def grid(tiles: list[dict], current: str | None = None) -> str:
     return f'<ul class="tile-grid">{"".join(items)}</ul>'
 
 
+# dashboard section of a tile (web/index.html), so "Im Dashboard ansehen" lands next to it
+SECTION = {"speakers": "speakers", "plenum": "plenum", "factions": "factions"}
+
+
+def pager(group: list[dict], i: int, period: dict, label: str) -> str:
+    """Previous / overview / next: leaf through the tiles of a period without the browser's back button."""
+    prv, nxt = group[(i - 1) % len(group)], group[(i + 1) % len(group)]
+    return (f'<nav class="pager" aria-label="Kacheln blättern">'
+            f'<a class="btn" rel="prev" href="/{e(prv["path"])}">← Vorherige</a>'
+            f'<a class="btn" href="/{e(period["path"])}">{e(label)}</a>'
+            f'<a class="btn" rel="next" href="/{e(nxt["path"])}">Nächste →</a></nav>')
+
+
 def tile_page(t: dict, group: list[dict], period: dict, meta: dict) -> str:
     url = f"{SITE}/{t['path']}"
     i = next(k for k, x in enumerate(group) if x["path"] == t["path"])
-    nxt = group[(i + 1) % len(group)]
+    dash = t["dash"] + (f"#{SECTION[t['scope']]}" if t.get("scope") in SECTION else "")
     crumbs = f'<a href="/">Start</a> › <a href="/{e(period["path"])}">{e(period["label"])}</a>'
     if t.get("faction"):
         crumbs += f' › {e(t["faction"])}'
@@ -199,9 +212,9 @@ def tile_page(t: dict, group: list[dict], period: dict, meta: dict) -> str:
     <figure class="tile-figure"><img src="kachel.png" width="1200" height="630" alt="{e(alt_text(t))}"></figure>
     <p class="tile-caption">{e(t['caption'])}</p>
     {note}
-    <p class="actions">{share_button(t, "Diese Kachel teilen")}<a class="btn primary" href="/{e(t['dash'])}">Im Dashboard ansehen</a>
-      <a class="btn" href="/{e(nxt['path'])}">Nächste Kachel →</a></p>
+    <p class="actions">{share_button(t, "Diese Kachel teilen")}<a class="btn primary" href="/{e(dash)}">Im Dashboard ansehen</a></p>
     <p class="tile-status" id="page-status" role="status" aria-live="polite"></p>
+    {pager(group, i, period, "Alle Kacheln")}
     {report_link(t, period, url)}
     <h2>{e(more)}</h2>
     {grid(group, t['path'])}

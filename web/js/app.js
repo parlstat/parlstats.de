@@ -11,7 +11,9 @@ const pct = (v) => `${(v * 100).toLocaleString("de-DE", { minimumFractionDigits:
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 
 let D, A;
-const state = { periodType: "lp", periodKey: null, faction: -1, includeGov: true, metric: "reden", mdb: null };
+// default view: the current calendar year (the latest one with sessions)
+const DEFAULT_TYPE = "year";
+const state = { periodType: DEFAULT_TYPE, periodKey: null, faction: -1, includeGov: true, metric: "reden", mdb: null };
 
 // --- helpers -------------------------------------------------------------------
 const wpm = () => D.meta.words_per_minute;
@@ -58,7 +60,9 @@ function captionOf(t) {
   const fact = t.who ? `${t.headline} ${t.whoCaption ?? t.who}: ${t.big} ${t.unit}` : `${t.headline}${t.capSep ?? ""} ${t.big} ${t.unit}`;
   return `${fact}${t.sub ? ` (${t.sub})` : ""}. ${hashtag()}`;
 }
-const finish = (t) => ({ ...t, caption: captionOf(t) });
+// foot line of every tile: which sessions were counted, and the source (a tile travels without the page)
+const tileFoot = () => `Plenarprotokolle vom ${fmtDate(A.period.first)} bis ${fmtDate(A.period.last)} · Quelle: Deutscher Bundestag`;
+const finish = (t) => ({ ...t, foot: tileFoot(), caption: captionOf(t) });
 const facLabel = (name) => (name === "fraktionslos" ? "Fraktionslose" : `Fraktion ${name}`);
 
 // --- stable URLs (intern/veroeffentlichung.md) ---------------------------------------
@@ -115,6 +119,8 @@ async function init() {
   const exportMode = new URLSearchParams(location.search).get("export");
   if (exportMode) { await runExport(exportMode); return; }
   readUrl();
+  const anchor = location.hash.slice(1);   // e.g. #speakers from a tile page: jump to that section
+  history.scrollRestoration = "manual";    // scroll positions are restored in navigate()
   const showGallery = new URLSearchParams(location.search).has("gallery");
   $("#cov-end").textContent = fmtDate(D.meta.coverage.end);
   $("#cov-start").textContent = fmtDate(D.meta.coverage.start);
@@ -128,6 +134,7 @@ async function init() {
   bindEvents();
   render();
   countView();
+  if (anchor) document.getElementById(anchor)?.scrollIntoView();
   if (showGallery) {
     const fmt = new URLSearchParams(location.search).get("gallery");
     if (FORMATS[fmt]) $("#gallery-format").value = fmt;
@@ -143,7 +150,7 @@ const URL_METRIC = Object.fromEntries(Object.entries(SPEAKER_SLUG).map(([id, s])
 function readUrl() {
   const q = new URLSearchParams(location.search);
   const type = Object.keys(PERIOD_PATH).find((t) => q.has(PERIOD_PATH[t]));
-  state.periodType = type ?? "lp";
+  state.periodType = type ?? DEFAULT_TYPE;
   const key = type ? fromUrlKey(type, q.get(PERIOD_PATH[type])) : null;
   const list = D.periods[state.periodType];
   state.periodKey = list.some((p) => p.key === key) ? key : list[list.length - 1].key;
@@ -168,15 +175,17 @@ function urlFor(over = {}) {
 function writeUrl() {
   const gallery = new URLSearchParams(location.search).get("gallery");   // dev view, kept on reload
   const url = urlFor() + (gallery != null ? `&gallery=${encodeURIComponent(gallery)}` : "");
-  if (url !== location.search) history.replaceState(null, "", url);
+  if (url !== location.search) history.replaceState(history.state, "", url);   // keep scroll/dialog info
 }
 
-function navigate() {
+// e = popstate event (browser back/forward) or undefined (link click)
+function navigate(e) {
   const was = state.mdb;
   readUrl();
   render();
   countView();
-  if (state.mdb !== was) window.scrollTo({ top: 0 });
+  if (e?.state?.y != null) window.scrollTo({ top: e.state.y });   // back to where the reader was
+  else if (state.mdb !== was) window.scrollTo({ top: 0 });
 }
 
 // visitor count (GoatCounter, see datenschutz.html): the page has no_onload set, because the
@@ -223,12 +232,19 @@ function bindEvents() {
     const a = e.target.closest('a[href^="?"]');
     if (!a || e.ctrlKey || e.metaKey || e.shiftKey || e.button !== 0) return;
     e.preventDefault();
-    history.pushState(null, "", a.getAttribute("href"));
+    // "Zur Übersicht" from a profile opened here: go back, so the reader lands where they left
+    if (a.classList.contains("back") && history.state?.fromDashboard) { history.back(); return; }
+    history.replaceState({ ...history.state, y: window.scrollY }, "", location.href);
+    history.pushState({ fromDashboard: true }, "", a.getAttribute("href"));
     navigate();
   });
-  window.addEventListener("popstate", navigate);
+  window.addEventListener("popstate", (e) => {
+    if (dialogPop(e)) return;
+    navigate(e);
+  });
   $("#person-search").addEventListener("input", (e) => { personQuery = e.target.value; renderPersons(); });
   setupDialog();
+  setupDialogHistory();
   $("#gallery-format").innerHTML = Object.entries(FORMATS).filter(([, f]) => !f.hidden).map(([k, f]) => `<option value="${k}">${esc(f.label)}</option>`).join("");
   $("#gallery-format").addEventListener("change", renderGallery);
   $("#gallery-toggle").addEventListener("click", () => {
@@ -342,8 +358,8 @@ function plenumTile(kind) {
       listHead: "Die nächstwortreichsten Sitzungstage:",
       list: [...P.days].sort((a, b) => b.words - a.words).slice(1, 5).map((x) => ({ label: fmtDate(x.date), value: `${n(x.words)} Wörter`, raw: x.words })), numbered: false });
     case "meiste-reden-an-einem-tag": return M && finish({ ...base, title: "Die meisten Reden an einem Tag",
-      headline: `An keinem Tag ${w} wurden im Bundestag mehr Reden gehalten als am ${fmtDate(M.date)}`, capSep: ":",
-      big: n(M.reden), unit: "Reden", sub: "gezählt sind Reden in Debatten ab 50 Wörtern" });
+      headline: `Die meisten Reden an einem Tag ${inBT()} gab es am`, who: fmtDate(M.date),
+      big: n(M.reden), unit: "Reden", sub: `in ${M.sessions > 1 ? `${M.sessions} Sitzungen` : "einer Sitzung"}; gezählt sind Reden in Debatten ab 50 Wörtern` });
     case "kuerzester-sitzungstag": return Sh && finish({ ...base, title: "Der kürzeste Sitzungstag",
       headline: `Am kürzesten Sitzungstag des Bundestages ${w} fielen nur`, big: n(Sh.words), unit: "Wörter",
       sub: `am ${fmtDate(Sh.date)} in ${n(Sh.reden)} Reden` });
@@ -754,7 +770,32 @@ async function openTile(tile) {
     `Kachel: ${tile.id}\nZeitraum: ${A.period.label}\nLink: ${currentUrl}\n\nWas stimmt nicht?\n`);
   await ensureFonts();
   drawTile();
-  $("#tile-dialog").showModal();
+  const dlg = $("#tile-dialog");
+  if (!dlg.open) {
+    // the open dialog is its own history entry: the back button (Android, browser) closes it
+    // instead of leaving the dashboard
+    history.pushState({ ...history.state, dialog: true, y: undefined }, "", location.href);
+    dialogEntry = true;
+    dlg.showModal();
+  }
+}
+
+// dialog <-> history: closing (✕, Esc, backdrop) removes the dialog's entry again,
+// going back closes the dialog
+let dialogEntry = false, ownBack = false;
+function dialogPop() {
+  if (ownBack) { ownBack = false; return true; }       // our own history.back() after closing
+  const dlg = $("#tile-dialog");
+  if (dlg.open) { dialogEntry = false; dlg.close(); return true; }
+  return false;
+}
+function setupDialogHistory() {
+  const dlg = $("#tile-dialog");
+  dlg.addEventListener("close", () => {
+    if (dialogEntry) { dialogEntry = false; ownBack = true; history.back(); }
+  });
+  // a click on the dark backdrop closes the dialog (the click target is the dialog element itself)
+  dlg.addEventListener("click", (e) => { if (e.target === dlg) dlg.close(); });
 }
 
 // draws the tile and prepares the PNG file for sharing (ready before the share click)
@@ -768,6 +809,47 @@ function drawTile() {
       currentFile = { tile, format, file: new File([blob], `parlstats-${tile.id}-${format}.png`, { type: "image/png" }) };
     }
   });
+}
+
+// --- tile check: ?export=check renders every tile of every period (all factions) and every MdB tile
+// in all formats and lists what is incomplete; used by tests/e2e/test_tiles.py
+const PERIOD_WORDS = { year: /\b(19|20)\d\d\b/, lp: /\d+\. Wahlperiode/, parl_year: /Parlamentsjahr \d{4}\/\d\d/ };
+function checkTile(tile, where) {
+  const issues = [];
+  const text = [tile.headline, tile.who, tile.big, tile.unit, tile.sub, tile.foot, tile.caption,
+    ...(tile.list ?? []).flatMap((r) => [r.label, r.value])].filter((x) => x != null).join(" | ");
+  if (/undefined|NaN|null|Infinity|\[object/.test(text)) issues.push(`ungültiger Text: ${text}`);
+  for (const k of ["headline", "big", "unit", "foot"]) if (!String(tile[k] ?? "").trim()) issues.push(`${k} fehlt`);
+  if (!PERIOD_WORDS[A.period.type].test(tile.headline)) issues.push(`Zeitraum fehlt im Satz: ${tile.headline}`);
+  if (!/\d\d\.\d\d\.\d{4} bis \d\d\.\d\d\.\d{4}/.test(tile.foot ?? "")) issues.push(`Datum fehlt: ${tile.foot}`);
+  for (const fmt of Object.keys(FORMATS)) {
+    const r = renderTile(document.createElement("canvas"), tile, fmt, brandHex());
+    for (const c of r.cut) issues.push(`${fmt}: ${c}`);
+  }
+  return issues.map((msg) => ({ where, tile: tile.id, msg }));
+}
+function runCheck() {
+  const issues = [];
+  let count = 0;
+  for (const [type, list] of Object.entries(D.periods)) {
+    for (const p of list) {
+      for (const f of [-1, ...D.factions.keys()]) {
+        Object.assign(state, { periodType: type, periodKey: p.key, faction: f, includeGov: true, metric: "reden", mdb: null });
+        A = aggregate(D, state);
+        const tiles = f < 0 ? allTiles() : METRICS.map((m) => speakerTile(m.id)).filter(Boolean);
+        for (const t of tiles) { count++; issues.push(...checkTile(t, `${p.label}${f >= 0 ? ` · ${D.factions[f]}` : ""}`)); }
+      }
+    }
+  }
+  for (let p = 0; p < D.persons.id.length; p++) {
+    const lp = personPageLp(p);
+    if (!lp) continue;
+    Object.assign(state, { periodType: "lp", periodKey: lp, faction: -1, includeGov: true, metric: "reden", mdb: D.persons.id[p] });
+    A = lpAggregate(lp);
+    count++;
+    issues.push(...checkTile(personTile(personProfile(D, A, p)), `${person(p)} (${lp}. WP)`));
+  }
+  return { tiles: count, issues };
 }
 
 // --- export mode for the site generator: ?export=index | period&type=year&key=2026 | persons&chunk=0&of=8
@@ -790,7 +872,9 @@ async function runExport(mode) {
     dash: urlFor({ ...st, ...(tile.metric ? { metric: tile.metric } : {}) }), png: png(tile), ...extra });
   const select = (st) => { Object.assign(state, { faction: -1, includeGov: true, metric: "reden", mdb: null }, st); return { ...state }; };
   const out = { mode, entries: [] };
-  if (mode === "index") {
+  if (mode === "check") {
+    Object.assign(out, runCheck());
+  } else if (mode === "index") {
     out.periods = Object.entries(D.periods).flatMap(([type, list]) => list.map((p) => ({
       type, key: p.key, label: p.label, short: p.short, path: periodPath(type, p.key), note: p.note, first: p.first, last: p.last })));
     out.factions = D.factions.map((name, i) => ({ name, slug: facSlug(i) }));

@@ -65,7 +65,7 @@ Für `make fonts` und `make brand` einmalig: `python3 -m venv --system-site-pack
 
 ```bash
 make test       # Unit-Tests (Parser, Zwischenrufe, Rollen) + Datenintegrität + JS-Aggregation
-make test-e2e   # Browser-Smoke-Test: ~30 Filter-/Profil-Kombinationen in Headless-Chromium
+make test-e2e   # Browser: Smoke-Test, Prüfung aller Kacheln, Nutzerführung (Headless-Chromium)
 ```
 
 | Ebene | Datei | Prüft |
@@ -74,6 +74,8 @@ make test-e2e   # Browser-Smoke-Test: ~30 Filter-/Profil-Kombinationen in Headle
 | Datenintegrität | `tests/test_data_integrity.py` | gebaute DB und `stats.json`: Referenzen, Codes, Sitzsummen, Plausibilität (Grundlage der Qualitätsschranken in Block B) |
 | Unit (JS) | `tests/js/data.test.mjs` | Aggregation im Browser für alle Zeiträume: keine NaN, Summen, Filter, Profile (`node --test`) |
 | End-to-End | `tests/e2e/test_smoke.py` | Seite rendert ohne JS-Fehler, ohne „NaN/undefined“, Ranglisten/Profile/Galerie gefüllt |
+| Kacheln | `tests/e2e/test_tiles.py` | alle Kacheln aller Zeiträume, Fraktionen und Abgeordneten in allen Formaten: Zeitraum, Datum, Quelle, nichts abgeschnitten |
+| Nutzerführung | `tests/e2e/navigation.test.mjs` | Wege wie Lesende sie gehen: Kachel öffnen/schließen, Zurück-Taste, Steckbrief hin und zurück, Handy |
 
 Der E2E-Test nutzt die Chromium-Headless-Shell einer Playwright-Installation
 (`~/.cache/ms-playwright/…`) oder `CHROME_BIN`.
