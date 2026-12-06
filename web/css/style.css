@@ -209,8 +209,11 @@ table.data tr:last-child td { border-bottom: 0; }
 .site-foot { background: var(--brand); color: rgb(255 255 255 / 0.85); font-size: 0.85rem; padding: 24px 0 40px; }
 .site-foot a { color: #ffffff; }
 
-/* dialog */
-dialog { border: 0; border-radius: 6px; padding: 0; background: var(--surface); color: var(--text); width: min(960px, calc(100vw - 24px)); max-height: calc(100vh - 24px); }
+/* dialog: dvh is the height actually visible on phones (address bar shown or not); 100vh assumes the bar
+   is hidden, so with the bar shown the dialog was taller than the screen and its close button slid under the bar.
+   The vh lines are the fallback for browsers without dvh/svh. */
+dialog { border: 0; border-radius: 6px; padding: 0; background: var(--surface); color: var(--text); width: min(960px, calc(100vw - 24px));
+  max-height: calc(100vh - 24px); max-height: calc(100dvh - 24px); }
 dialog::backdrop { background: rgb(0 0 0 / 0.55); }
 .dialog-inner { padding: 20px; }
 /* the head stays visible while the dialog scrolls (phones), so the close button is always in reach */
@@ -219,7 +222,7 @@ dialog::backdrop { background: rgb(0 0 0 / 0.55); }
 .icon-btn { border: 0; background: var(--surface-2); color: var(--text); width: 36px; height: 36px; border-radius: 4px; cursor: pointer; font-size: 1rem; }
 .dialog-body { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: 20px; }
 .preview { background: var(--surface-2); border-radius: 4px; display: flex; justify-content: center; align-items: center; padding: 12px; min-height: 280px; }
-.preview canvas { max-width: 100%; max-height: 62vh; height: auto; }
+.preview canvas { max-width: 100%; max-height: 62vh; max-height: 62svh; height: auto; }
 .preview canvas, .gallery canvas { border-radius: 2px; box-shadow: 0 1px 2px rgb(0 0 0 / 0.08), 0 4px 14px rgb(0 0 0 / 0.08); }
 .dialog-side { display: flex; flex-direction: column; gap: 14px; }
 .dialog-side .field input { font: 500 0.9rem "Inter", sans-serif; color: var(--text); background: var(--surface-2); border: 1px solid var(--border); border-radius: 4px; padding: 7px 10px; width: 100%; }

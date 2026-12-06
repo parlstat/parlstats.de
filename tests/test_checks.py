@@ -82,3 +82,15 @@ def test_person_findings():
     bad = pd.DataFrame({"person_id": [1, 2, 3], "name": ["Olaf Scholz", "Olaf Scholz", "SvenjaSvenja SchulzeSchulze"]})
     found = checks.person_findings(bad)
     assert any("Olaf Scholz" in f for f in found) and any("SvenjaSvenja" in f for f in found)
+
+
+def test_no_bare_vh_heights_in_css():
+    """Heights in vh hide content under the phone browser's address bar (100vh = bar hidden).
+
+    Every vh height needs a dvh/svh line right after it (vh stays as fallback for old browsers)."""
+    import re
+    from pathlib import Path
+    for css in Path(__file__).resolve().parents[1].glob("web/css/*.css"):
+        for rule in re.findall(r"\{[^}]*\}", css.read_text(encoding="utf-8")):
+            for prop in re.findall(r"((?:max-|min-)?height):[^;]*\d+vh", rule):
+                assert re.search(rf"{prop}:[^;]*\d+[ds]vh", rule), f"{css.name}: {prop} in vh ohne dvh/svh: {rule[:80]}"
