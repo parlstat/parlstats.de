@@ -60,7 +60,8 @@ function fitFont(ctx, text, weight, family, maxSize, maxWidth, minSize = 24) {
 }
 
 /**
- * tile = { headline, who, big, unit, sub, listHead, list: [{label, value, share|raw, fc}], listStart, foot }
+ * tile = { headline, who, big, unit, sub, listHead, list: [{label, value, share|raw, fc, mark}], listStart, foot }
+ * mark: optional reference on the bar scale (e.g. the average), drawn as a vertical line.
  * Read as one statement without any context (intern/marke.md, „Kacheltexte“): the band carries the
  * brand only; headline = sentence with Bundestag and period, who = person/faction it names,
  * big + unit (the number), sub (what exactly was counted), foot (the sessions counted and the source:
@@ -178,7 +179,7 @@ export function renderTile(canvas, tile, formatKey = "square", brand = "#1e2463"
       ctx.textAlign = "right";
       ctx.fillText(r.value, w - pad, ry + 32 * s);
       ctx.textAlign = "left";
-      const frac = (r.share ?? r.raw ?? 1) / maxVal;
+      const frac = Math.min(1, (r.share ?? r.raw ?? 1) / maxVal);
       // bar track + bar
       const by = ry + 46 * s, bh = 12 * s;
       ctx.fillStyle = tint(brand, 0.12);
@@ -186,6 +187,7 @@ export function renderTile(canvas, tile, formatKey = "square", brand = "#1e2463"
       ctx.fillStyle = FACTION_HEX[r.fc] ?? BAR;
       ctx.fillRect(pad, by, Math.max(bh, maxW * frac), bh);
       ctx.fillStyle = INK;
+      if (r.mark != null) ctx.fillRect(pad + maxW * Math.min(1, r.mark / maxVal) - 2 * s, by - 7 * s, 4 * s, bh + 14 * s);
     });
   }
   if (y > h - (tile.foot ? 70 : 30) * s && !(tile.list && tile.list.length)) report.cut.push("Text läuft in die Fußzeile");

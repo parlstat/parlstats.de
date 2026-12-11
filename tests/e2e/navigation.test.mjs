@@ -129,3 +129,66 @@ test("Filter wechseln und mit Zurück verlassen", { skip, timeout: 40000 }, () =
   await page.back();
   await page.until("location.search === '?wp=21'");
 }));
+
+// --- sitting weeks --------------------------------------------------------------------------
+const pick = (sel, value) => `(() => { const s = document.querySelector('${sel}'); s.value = ${JSON.stringify(value)};
+  s.dispatchEvent(new Event('change', { bubbles: true })); return location.search; })()`;
+const options = (sel) => `[...document.querySelectorAll('${sel} option')].map((o) => o.value)`;
+
+test("Zeitraum-Auswahl: neuester Zeitraum steht oben", { skip, timeout: 40000 }, () => withPage({}, async (page) => {
+  for (const type of ["lp", "parl_year", "year"]) {
+    await page.goto(`${server.url}?jahr=2024`, READY);
+    await page.click(`#period-type [data-type=${type}]`);
+    const vals = await page.eval(options("#period-key"));
+    assert.equal(await page.eval("document.querySelector('#period-key').selectedIndex"), 0, `${type}: neuester ausgewählt`);
+    assert.deepEqual(vals, [...vals].sort((a, b) => b.localeCompare(a, "de", { numeric: true })), `${type}: absteigend`);
+  }
+}));
+
+test("Sitzungswoche: erst Jahr, dann Woche wählen", { skip, timeout: 40000 }, () => withPage({}, async (page) => {
+  await page.goto(`${server.url}?jahr=2026`, READY);
+  await page.click("#period-type [data-type=week]");
+  await page.until("location.search.startsWith('?woche=2026-')");
+  assert.equal(await page.eval("document.querySelector('#period-year').hidden"), false, "Jahresauswahl sichtbar");
+  const weeks = await page.eval(options("#period-key"));
+  assert.ok(weeks.length > 5 && weeks.length < 30, `Wochen eines Jahres: ${weeks.length}`);
+  assert.ok(weeks.every((w) => w.startsWith("2026-")) && weeks[0] > weeks.at(-1), "nur 2026, neueste oben");
+  // another week of the year
+  assert.equal(await page.eval(pick("#period-key", weeks[2])), `?woche=${weeks[2]}`);
+  assert.match(await page.eval("document.querySelector('#week-cards').textContent"), /Sitzungszeit/);
+  // another year: its latest week
+  await page.eval(pick("#period-year", "2023"));
+  const y23 = await page.eval(options("#period-key"));
+  assert.equal(await page.eval("location.search"), `?woche=${y23[0]}`);
+  assert.ok(y23.every((w) => w.startsWith("2023-")));
+  // other period types hide the year select again
+  await page.click("#period-type [data-type=lp]");
+  assert.equal(await page.eval("document.querySelector('#period-year').hidden"), true);
+}));
+
+test("Sitzungswoche: blättern und Fraktionsfilter", { skip, timeout: 40000 }, () => withPage({}, async (page) => {
+  await page.goto(`${server.url}?woche=2026-48`, READY);
+  const big = (i) => page.eval(`+document.querySelectorAll('#week-cards .big')[${i}].firstChild.textContent.replace(/\\./g, '')`);
+  const [hours, reden] = [await big(0), await big(1)];
+  await page.eval(pick("#faction", "2"));
+  assert.equal(await big(0), hours, "Sitzungszeit bleibt das ganze Plenum");
+  assert.ok(await big(1) < reden, "Reden nur der Fraktion");
+  assert.match(await page.eval("document.querySelector('#week-cards').textContent"), /Reden der Fraktion/);
+  await page.eval(pick("#faction", "-1"));
+  await page.click("#week-nav a[rel=prev]");
+  await page.until("location.search !== '?woche=2026-48'");
+  assert.ok(await page.eval("location.search < '?woche=2026-48'"), "Vorwoche");
+  await page.back();
+  await page.until("location.search === '?woche=2026-48'");
+}));
+
+test("Sitzungswoche mit ausstehenden Protokollen: Hinweis, kein Vergleich", { skip, timeout: 40000 }, () => withPage({}, async (page) => {
+  // the latest week counts as incomplete when its protocols are pending; checked against the data
+  await page.goto(`${server.url}?jahr=2026`, READY);
+  await page.click("#period-type [data-type=week]");
+  const pending = await page.eval("fetch('data/stats.json').then((r) => r.json()).then((d) => d.meta.pending.length)");
+  if (!pending) return;     // nothing pending right now
+  assert.equal(await page.eval("document.querySelector('#period-note').hidden"), false);
+  assert.match(await page.eval("document.querySelector('#week-desc').textContent"), /sobald alle Protokolle/);
+  assert.doesNotMatch(await page.eval("document.querySelector('#week-cards').textContent"), /Durchschnitt/);
+}));

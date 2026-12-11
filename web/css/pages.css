@@ -33,3 +33,4 @@
 .pager a:last-child { justify-self: end; }
 .pager .btn { white-space: nowrap; }
 @media (max-width: 420px) { .pager { gap: 6px; } .pager .btn { padding: 10px 11px; font-size: 0.9rem; } }
+.period-groups h4 { margin: 14px 0 4px; font-size: 0.85rem; color: var(--text-3); }

@@ -42,9 +42,11 @@
           <button role="radio" data-type="lp">Wahlperiode</button>
           <button role="radio" data-type="parl_year">Parlamentsjahr</button>
           <button role="radio" data-type="year">Kalenderjahr</button>
+          <button role="radio" data-type="week">Sitzungswoche</button>
         </div>
       </div>
-      <label class="fgroup"><span class="flabel">Zeitraum</span><select id="period-key"></select></label>
+      <div class="fgroup fg-period"><span class="flabel" id="lbl-period">Zeitraum</span>
+        <div class="period-pick"><select id="period-year" aria-label="Jahr" hidden></select><select id="period-key" aria-labelledby="lbl-period"></select></div></div>
       <label class="fgroup"><span class="flabel">Fraktion</span><select id="faction"></select></label>
       <div class="fgroup">
         <span class="flabel" id="lbl-gov">Regierung</span>
@@ -59,6 +61,23 @@
   <main class="wrap">
 
     <section id="profile" hidden aria-live="polite"></section>
+
+    <section id="week" aria-labelledby="h-week" hidden>
+      <div class="section-head">
+        <h2 id="h-week">Die Woche im Überblick</h2>
+        <button class="share-btn icon" id="share-week" aria-label="Wochenkachel teilen" title="Teilen"></button>
+      </div>
+      <p class="metric-desc" id="week-desc"></p>
+      <div class="cards week-cards" id="week-cards"></div>
+      <figure class="chart-card">
+        <figcaption>
+          <strong>Die Sitzungstage</strong>
+          <span>Von der Eröffnung bis zum Schluss der Sitzung</span>
+        </figcaption>
+        <div class="week-days" id="week-days"></div>
+      </figure>
+      <nav class="week-nav" id="week-nav" aria-label="Andere Sitzungswochen"></nav>
+    </section>
 
     <section id="highlights" aria-labelledby="h-highlights">
       <h2 id="h-highlights">Highlights</h2>
@@ -145,6 +164,7 @@
           <li><strong>Wörter</strong> sind Wörter ohne Satzzeichen. Die <strong>Redezeit</strong> einzelner Reden ist geschätzt (≈ 120 Wörter pro Minute), weil die Protokolle keine Zeitstempel je Rede enthalten. Die <strong>Sitzungsdauer</strong> stammt aus den Beginn- und Schlusszeiten der Protokolle.</li>
           <li><strong>Zwischenrufe</strong> werden aus den Klammervermerken der Protokolle gelesen. Namentliche Rufe zählen für die Person und ihre Fraktion, Zurufe einer ganzen Fraktion („Zurufe von der SPD") nur für die Fraktion.</li>
           <li><strong>Fragen</strong> sind Zwischenfragen in Debatten und Fragen von Abgeordneten in Fragestunde und Regierungsbefragung.</li>
+          <li><strong>Sitzungswoche:</strong> alle Sitzungen einer Kalenderwoche. Verglichen wird mit einer durchschnittlichen Sitzungswoche derselben Wahlperiode: dem Median aller vollständigen Sitzungswochen mit mindestens zwei Sitzungstagen, neu berechnet mit jeder Woche. Mit Fraktionsfilter gelten Reden, Wörter, Beifall, Zwischenrufe und Zwischenfragen für die Fraktion, die Sitzungszeit für das ganze Plenum.</li>
           <li><strong>Berliner Stunde:</strong> Im Bundestag wird Redezeit nach Fraktionsstärke verteilt. Verglichen wird der Wortanteil in Debatten mit dem tagesgenauen Sitzanteil. Ist die Option „Regierungsmitglieder einbeziehen" aktiv, werden Reden von Regierungsmitgliedern der Fraktion ihrer Partei zugerechnet.</li>
           <li>Reden, Zwischenfragen und Rednerinnen und Redner sind in den Protokollen ausgezeichnet. Kurzinterventionen, Zwischenrufe und Beifall werden automatisch aus dem Text gelesen. Für die 19. WP weicht die Zahl der Reden um weniger als 1 % von der manuell geprüften GermaParl-Annotation ab. Fraktionszugehörigkeit und Sitzverteilung kommen aus den Stammdaten der Abgeordneten.</li>
           <li><strong>Ältere Wahlperioden:</strong> Die Protokolle bis 2017 (1. bis 18. Wahlperiode) liegen beim Bundestag nicht als strukturiertes XML vor. Sie werden aus dem <a href="https://polmine.github.io/corpora/">GermaParl-Korpus des PolMine-Projekts</a> (v2.1.0, <a href="https://doi.org/10.5281/zenodo.12794676">doi:10.5281/zenodo.12794676</a>, CC BY-SA 4.0) ergänzt; das Korpus dient außerdem als Prüfmaßstab für die Auswertung der 19. Wahlperiode. Herzlichen Dank an Andreas Blätte, Christoph Leonhardt und alle anderen im PolMine-Projekt für ihre großartige Arbeit an GermaParl.</li>

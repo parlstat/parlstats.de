@@ -53,6 +53,16 @@ def lp_info(con: sqlite3.Connection, sessions: pd.DataFrame) -> dict:
     return out
 
 
+def pending_protocols(last: str) -> list[dict]:
+    """Sittings announced in DIP whose XML is not published yet (pipeline/10_fetch_bt_xml.py),
+    only those after the last protocol in the data: a sitting week with these is not complete."""
+    path = ROOT / "data" / "raw" / "bt_xml" / "pending.json"
+    if not path.exists():
+        return []
+    return sorted((x for x in json.loads(path.read_text(encoding="utf-8")) if x["date"] > last),
+                  key=lambda x: (x["date"], x["no"]))
+
+
 def nullable(series: pd.Series) -> list:
     """List with NaN/None mapped to JSON null."""
     return [None if pd.isna(v) else v for v in series]
@@ -132,6 +142,7 @@ def main() -> None:
             "generated": datetime.now().isoformat(timespec="seconds"),
             "sources": [SOURCE_INFO[s] for s in SOURCE_INFO if s in set(sessions.source)],
             "coverage": {"start": sessions.date.min(), "end": sessions.date.max()},
+            "pending": pending_protocols(sessions.date.max()),
             "lps": lps,
             "words_per_minute": WORDS_PER_MINUTE,
         },

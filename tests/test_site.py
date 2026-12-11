@@ -51,11 +51,12 @@ def test_sitemap_urls_exist():
 
 def test_expected_paths():
     for path in ("jahr/2026/", "jahr/2026/meiste-reden/", "jahr/2026/meiste-reden/spd/", "wp/21/sitzungstage/",
-                 "pj/2025-26/lauteste-fraktion/", "abgeordnete/11003231/"):
+                 "pj/2025-26/lauteste-fraktion/", "abgeordnete/11003231/",
+                 "woche/2026-48/", "woche/2026-48/die-woche/", "woche/2026-48/meiste-reden/", "woche/2021-02/"):
         assert path in pages(), path
 
 
-@pytest.mark.parametrize("kind", ["jahr/", "wp/", "pj/", "abgeordnete/"])
+@pytest.mark.parametrize("kind", ["jahr/", "wp/", "pj/", "woche/", "abgeordnete/"])
 def test_link_preview_tags(kind):
     checked = 0
     for path, page in pages().items():
@@ -152,3 +153,17 @@ def test_tile_pages_lead_back_and_on():
         assert re.search(r'<nav class="crumbs"[^>]*><a href="/">Start</a>', page), f"{path}: Pfad fehlt"
         dash = re.search(r'<a class="btn primary" href="/(\?[^"]*)">Im Dashboard ansehen</a>', page)
         assert dash and re.search(r"#(speakers|plenum|factions)$", dash.group(1)), f"{path}: {dash and dash.group(1)}"
+
+
+def test_week_pages():
+    """Sitting weeks: one page per week with the week tile, no per-faction pages, listed in the overview."""
+    weeks = [p for p in pages() if re.fullmatch(r"woche/\d{4}-\d\d/", p)]
+    assert len(weeks) > 150
+    for w in weeks:
+        assert f"{w}die-woche/" in pages(), w
+    assert not [p for p in pages() if re.fullmatch(r"woche/[^/]+/[^/]+/[^/]+/", p)], "Fraktionsseiten für Wochen"
+    page = pages()["woche/2026-48/die-woche/"]
+    assert "Sitzungswoche 24.–27.11.2026" in page
+    assert 'href="/?woche=2026-48#week"' in page, "Dashboard-Link zur Wochenübersicht"
+    overview = pages()["kacheln/"]
+    assert "Sitzungswochen" in overview and 'href="/woche/2026-48/"' in overview

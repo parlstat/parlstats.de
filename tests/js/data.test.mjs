@@ -9,7 +9,7 @@ import { fileURLToPath } from "node:url";
 
 const root = fileURLToPath(new URL("../../", import.meta.url));
 const src = readFileSync(`${root}web/js/data.js`, "utf8");
-const { prepare, aggregate, personProfile, MIN_SPEECHES_FOR_AVG } =
+const { prepare, aggregate, personProfile, MIN_SPEECHES_FOR_AVG, isoWeek, fmtRange, weekTotals, typicalWeek } =
   await import(`data:text/javascript;base64,${Buffer.from(src).toString("base64")}`);
 
 const jsonPath = `${root}web/data/stats.json`;
@@ -28,8 +28,8 @@ function badNumbers(obj, path = "", out = []) {
   return out;
 }
 
-test("periods exist for all three period types", { skip }, () => {
-  for (const type of ["lp", "parl_year", "year"]) {
+test("periods exist for all four period types", { skip }, () => {
+  for (const type of ["lp", "parl_year", "year", "week"]) {
     assert.ok(D.periods[type].length > 0, type);
     for (const p of D.periods[type]) {
       assert.ok(p.sessions.length > 0, `${type} ${p.key} ohne Sitzungen`);
@@ -39,7 +39,7 @@ test("periods exist for all three period types", { skip }, () => {
 });
 
 test("every period aggregates without NaN and with consistent totals", { skip }, () => {
-  for (const type of ["lp", "parl_year", "year"]) {
+  for (const type of ["lp", "parl_year", "year", "week"]) {
     for (const p of D.periods[type]) {
       const A = aggregate(D, { ...base, periodType: type, periodKey: p.key });
       const where = `${type} ${p.key}`;
@@ -122,4 +122,68 @@ test("profile of a person without activity in the period does not crash", { skip
   const pr = personProfile(D, A, newcomer);
   assert.equal(pr.nSpeeches, 0);
   assert.equal(pr.isMember, false);
+});
+
+// --- sitting weeks ----------------------------------------------------------------------------
+
+test("ISO weeks, also around New Year", () => {
+  // reference: Python date.isocalendar()
+  for (const [d, w] of [["2026-11-24", "2026-48"], ["2026-01-01", "2026-01"], ["2020-12-31", "2020-53"],
+    ["2021-01-03", "2020-53"], ["2021-01-04", "2021-01"], ["2027-01-01", "2026-53"], ["2019-12-30", "2020-01"]]) {
+    assert.equal(isoWeek(d), w, d);
+  }
+});
+
+test("date ranges of weeks", () => {
+  assert.equal(fmtRange("2026-11-24", "2026-11-27"), "24.–27.11.2026");
+  assert.equal(fmtRange("2026-11-30", "2026-12-02"), "30.11.–02.12.2026");
+  assert.equal(fmtRange("2020-12-30", "2021-01-02"), "30.12.2020–02.01.2021");
+  assert.equal(fmtRange("2026-12-09", "2026-12-09"), "09.12.2026");
+});
+
+test("every session belongs to exactly one week, within one legislative period", { skip }, () => {
+  const seen = new Int32Array(D.sessions.date.length);
+  for (const p of D.periods.week) {
+    for (const i of p.sessions) {
+      seen[i]++;
+      assert.equal(isoWeek(D.sessions.date[i]), p.key);
+      assert.equal(String(D.sessions.lp[i]), p.lp, `${p.key}: Woche über zwei Wahlperioden`);
+    }
+  }
+  assert.ok(seen.every((x) => x === 1));
+});
+
+test("week totals match the aggregate of the week", { skip }, () => {
+  const T = weekTotals(D);
+  for (const p of D.periods.week.slice(-20)) {
+    const A = aggregate(D, { ...base, periodType: "week", periodKey: p.key });
+    assert.equal(T[p.key].reden, A.plenum.totals.reden, p.key);
+    assert.equal(T[p.key].words, A.plenum.totals.words, p.key);
+    assert.equal(T[p.key].calls, A.plenum.totals.calls, p.key);
+    assert.equal(T[p.key].minutes, A.plenum.totalMinutes, p.key);
+    assert.equal(T[p.key].days, A.plenum.sittingDays, p.key);
+  }
+});
+
+test("typical week: median of the complete weeks with two or more days", { skip }, () => {
+  const T = weekTotals(D);
+  for (const lp of D.periods.lp.map((p) => p.key).filter((k) => D.periods.week.some((w) => w.lp === k))) {
+    const typ = typicalWeek(D, lp);
+    const weeks = D.periods.week.filter((p) => p.lp === lp && !p.running && T[p.key].days >= 2);
+    assert.equal(typ.n, weeks.length, lp);
+    assert.ok(typ.n > 10, `${lp}: zu wenige Wochen`);
+    const reden = weeks.map((p) => T[p.key].reden);
+    assert.equal(reden.filter((v) => v < typ.reden).length, reden.filter((v) => v > typ.reden).length, `${lp}: kein Median`);
+  }
+});
+
+test("a week with announced but unpublished protocols is marked incomplete", { skip }, () => {
+  const d = prepare({ ...JSON.parse(readFileSync(jsonPath, "utf8")) });
+  const last = D.periods.week.at(-1);
+  const day = last.last;
+  d.meta.pending = [{ lp: Number(last.lp), no: 999, date: day }];
+  const P = prepare(d).periods.week.at(-1);
+  assert.ok(P.running);
+  assert.match(P.note, /noch nicht veröffentlicht/);
+  assert.equal(typicalWeek(d, last.lp).n, typicalWeek(D, last.lp).n - (last.running ? 0 : 1));
 });

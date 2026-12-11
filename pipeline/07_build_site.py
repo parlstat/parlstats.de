@@ -5,7 +5,7 @@ intern/veroeffentlichung.md (Paket 2/3, Block C). Link-preview crawlers do not r
 JavaScript and GitHub Pages serves the same index.html for every dashboard URL (?jahr=2026…),
 so every tile gets a static page with its own preview image:
 
-  /jahr/2026/                      period overview (also /wp/21/, /pj/2026-27/)
+  /jahr/2026/                      period overview (also /wp/21/, /pj/2026-27/, /woche/2026-48/)
   /jahr/2026/meiste-reden/         tile page, og:image = kachel.png (1200×630)
   /jahr/2026/meiste-reden/spd/     speaker ranking within one faction
   /abgeordnete/<id>/               person tile, latest legislative period with activity
@@ -50,8 +50,9 @@ SITE = "https://parlstats.de"
 DOMAIN = "parlstats.de"
 CONTACT = "kontakt@parlstats.de"   # feedback and error reports (also web/js/share.js, impressum)
 PERSON_CHUNKS = 8
-TYPE_ORDER = {"year": 0, "lp": 1, "parl_year": 2}
-TYPE_LABEL = {"year": "Kalenderjahre", "lp": "Wahlperioden", "parl_year": "Parlamentsjahre"}
+TYPE_ORDER = {"year": 0, "lp": 1, "parl_year": 2, "week": 3}
+TYPE_LABEL = {"week": "Sitzungswochen", "year": "Kalenderjahre", "lp": "Wahlperioden", "parl_year": "Parlamentsjahre"}
+WEEK_BATCH = 25   # sitting weeks per headless export (about 200 weeks, one browser start each would be slow)
 e = functools.partial(html.escape, quote=True)
 
 
@@ -182,7 +183,7 @@ def grid(tiles: list[dict], current: str | None = None) -> str:
 
 
 # dashboard section of a tile (web/index.html), so "Im Dashboard ansehen" lands next to it
-SECTION = {"speakers": "speakers", "plenum": "plenum", "factions": "factions"}
+SECTION = {"speakers": "speakers", "plenum": "plenum", "factions": "factions", "week": "week"}
 
 
 def pager(group: list[dict], i: int, period: dict, label: str) -> str:
@@ -234,6 +235,7 @@ def period_page(period: dict, base: list[dict], by_faction: dict, factions: list
             links = "".join(f'<li><a href="/{e(t["path"])}">{e(t["title"])}</a></li>' for t in tiles)
             fac.append(f'<h3>{e(f["name"])}</h3><ul class="link-list">{links}</ul>')
     desc = f"Statistiken zum Bundestagsplenum, {period['label']}: Reden, Zwischenrufe, Sitzungstage und Fraktionen als teilbare Kacheln."
+    by_fac = f'<h2>Ranglisten je Fraktion</h2>\n    <div class="period-groups">{"".join(fac)}</div>' if fac else ""
     return head(f"{period['label']} · ParlStats", desc, url, f"{SITE}/{first['path']}kachel.png" if first else f"{SITE}/og.png",
                 f"Kacheln {period['label']}") + f"""
   <main class="wrap page">
@@ -243,8 +245,7 @@ def period_page(period: dict, base: list[dict], by_faction: dict, factions: list
     {note}
     <p class="actions"><a class="btn primary" href="/{e(dash)}">Im Dashboard ansehen</a></p>
     {grid(base)}
-    <h2>Ranglisten je Fraktion</h2>
-    <div class="period-groups">{''.join(fac)}</div>
+    {by_fac}
   </main>
 """ + foot(meta)
 
@@ -270,8 +271,15 @@ def overview_page(periods: list[dict], meta: dict) -> str:
     groups = []
     for typ in sorted(TYPE_LABEL, key=TYPE_ORDER.get):
         ps = sorted((p for p in periods if p["type"] == typ), key=lambda p: p["first"], reverse=True)
-        links = "".join(f'<li><a href="/{e(p["path"])}">{e(p["short"] if typ != "lp" else p["label"])}</a></li>' for p in ps)
-        groups.append(f'<h3>{TYPE_LABEL[typ]}</h3><ul class="link-list">{links}</ul>')
+        link = lambda p: f'<li><a href="/{e(p["path"])}">{e(p["short"] if typ != "lp" else p["label"])}</a></li>'
+        if typ == "week":   # about 200 weeks: one line per year
+            years: dict[str, list[dict]] = {}
+            for p in ps:
+                years.setdefault(p["key"][:4], []).append(p)
+            rows = "".join(f'<h4>{y}</h4><ul class="link-list">{"".join(link(p) for p in w)}</ul>' for y, w in years.items())
+            groups.append(f'<h3>{TYPE_LABEL[typ]}</h3>{rows}')
+        else:
+            groups.append(f'<h3>{TYPE_LABEL[typ]}</h3><ul class="link-list">{"".join(link(p) for p in ps)}</ul>')
     return head("Alle Kacheln · ParlStats", "Alle Zeiträume mit teilbaren Kacheln zum Bundestagsplenum.",
                 f"{SITE}/kacheln/", f"{SITE}/og.png", "ParlStats – Statistiken aus dem Parlamentsalltag") + f"""
   <main class="wrap page">
@@ -340,7 +348,9 @@ def main() -> None:
         if args.only_periods:
             wanted = {tuple(x.split(":")) for x in args.only_periods.split(",")}
             periods = [p for p in periods if (p["type"], p["key"]) in wanted]
-        jobs = [f"export=period&type={p['type']}&key={p['key']}" for p in periods]
+        jobs = [f"export=period&type={p['type']}&key={p['key']}" for p in periods if p["type"] != "week"]
+        weeks = [p["key"] for p in periods if p["type"] == "week"]
+        jobs += [f"export=period&type=week&key={','.join(weeks[i:i + WEEK_BATCH])}" for i in range(0, len(weeks), WEEK_BATCH)]
         if not args.no_persons:
             jobs += [f"export=persons&chunk={i}&of={PERSON_CHUNKS}" for i in range(PERSON_CHUNKS)]
         with ThreadPoolExecutor(args.jobs) as pool:

@@ -30,12 +30,31 @@ async function readInline(el) {
   return JSON.parse(await new Response(stream).text());
 }
 
+// ISO week of a date: "2026-48" (the ISO year can differ from the calendar year around New Year)
+export function isoWeek(iso) {
+  const t = new Date(`${iso}T12:00:00Z`);
+  const day = (t.getUTCDay() + 6) % 7;                 // Monday = 0
+  t.setUTCDate(t.getUTCDate() - day + 3);              // Thursday of this week decides the year
+  const y = t.getUTCFullYear();
+  const week = 1 + Math.floor((t - Date.UTC(y, 0, 1)) / 864e5 / 7);   // the Thursday's week of its year
+  return `${y}-${String(week).padStart(2, "0")}`;
+}
+
+// "24.–27.11.2026", "30.11.–02.12.2026", "09.12.2026"
+export function fmtRange(a, b) {
+  if (a === b) return fmtDate(a);
+  const [ya, ma, da] = a.split("-"), [yb, mb, db] = b.split("-");
+  if (ya !== yb) return `${fmtDate(a)}–${fmtDate(b)}`;
+  return ma === mb ? `${da}.–${db}.${mb}.${yb}` : `${da}.${ma}.–${db}.${mb}.${yb}`;
+}
+
 function buildPeriods(d) {
   const { date, lp, parl_year } = d.sessions;
   const cov = d.meta.coverage;
-  const groups = { lp: new Map(), parl_year: new Map(), year: new Map() };
+  const pending = d.meta.pending ?? [];
+  const groups = { lp: new Map(), parl_year: new Map(), year: new Map(), week: new Map() };
   date.forEach((dt, i) => {
-    const keys = { lp: String(lp[i]), parl_year: parl_year[i], year: dt.slice(0, 4) };
+    const keys = { lp: String(lp[i]), parl_year: parl_year[i], year: dt.slice(0, 4), week: isoWeek(dt) };
     for (const [type, key] of Object.entries(keys)) {
       if (!groups[type].has(key)) groups[type].set(key, []);
       groups[type].get(key).push(i);
@@ -50,6 +69,15 @@ function buildPeriods(d) {
         const info = d.meta.lps[key];
         label = info ? info.label : `${key}. Wahlperiode`;
         running = info ? !info.complete : false;
+      } else if (type === "week") {
+        label = `Sitzungswoche ${fmtRange(first, last)}`;
+        // protocols announced for this week but not published yet: the week is not complete
+        const open = pending.filter((x) => isoWeek(x.date) === key);
+        if (open.length) {
+          running = true;
+          note = `Die Protokolle ${open.length > 1 ? "der Sitzungen" : "der Sitzung"} vom ${open.map((x) => fmtDate(x.date)).join(" und ")} `
+            + `${open.length > 1 ? "sind" : "ist"} noch nicht veröffentlicht; die Zahlen dieser Woche sind unvollständig.`;
+        }
       } else if (type === "parl_year") {
         label = `Parlamentsjahr ${key}`;
         running = last === cov.end;
@@ -59,13 +87,14 @@ function buildPeriods(d) {
       }
       // the numbers are complete for the protocols in the corpus; a running period is just
       // not over yet, so the note says how far the corpus reaches (and where it starts)
-      const art = type === "lp" ? "die" : "das";
-      if (running) note = `Für ${art} ${label} sind die Protokolle bis zur Sitzung vom ${fmtDate(last)} im Korpus.`;
+      const art = type === "lp" || type === "week" ? "die" : "das";
+      if (type === "week") { /* note set above */ }
+      else if (running) note = `Für ${art} ${label} sind die Protokolle bis zur Sitzung vom ${fmtDate(last)} im Korpus.`;
       else if (type === "year" && first === cov.start && first > `${key}-01-31`)
         note = `Für ${art} ${label} sind die Protokolle ab der Sitzung vom ${fmtDate(first)} im Korpus.`;
       // short = option text in the period select; the type is already chosen next to it
-      const short = type === "lp" ? label : key;
-      return { type, key, label, short, note, first, last, sessions };
+      const short = type === "lp" ? label : type === "week" ? fmtRange(first, last) : key;
+      return { type, key, label, short, note, first, last, sessions, running, lp: String(lp[sessions[0]]) };
     });
   }
   return periods;
@@ -249,6 +278,64 @@ export function aggregate(d, state) {
     },
     factions,
   };
+}
+
+// --- sitting weeks: totals per week and the typical week of a legislative period ---------------
+
+// the figures compared between weeks (labels and units live in app.js)
+export const WEEK_FIGURES = ["minutes", "reden", "words", "calls", "zwischenfragen", "applause"];
+
+/** Totals of every sitting week for a filter: { [weekKey]: { minutes, reden, words, calls, zwischenfragen, applause, days } }
+ *  minutes is always the whole plenum. Without faction: reden/words/applause of all (filtered) speeches,
+ *  calls = interjections during speeches, zwischenfragen = all. With faction f: reden/words/applause of
+ *  the faction's speeches, calls = interjections made by the faction, zwischenfragen asked by its MPs. */
+export function weekTotals(d, { faction = -1, includeGov = true } = {}) {
+  const ck = `${faction}|${includeGov}`;
+  d._weekTotals ??= {};
+  if (d._weekTotals[ck]) return d._weekTotals[ck];
+  const ses = d.sessions, S = d.speeches, K = d.kindIdx;
+  const per = Array.from(ses.date, () => ({ reden: 0, words: 0, calls: 0, zwischenfragen: 0, applause: 0 }));
+  for (let i = 0; i < S.s.length; i++) {
+    if (!(includeGov || S.mp[i]) || (faction >= 0 && S.f[i] !== faction)) continue;
+    const x = per[S.s[i]];
+    x.words += S.w[i]; x.applause += S.ap[i];
+    if (faction < 0) x.calls += S.zr[i];
+    if (S.k[i] === K.rede) x.reden++;
+  }
+  if (faction >= 0) {
+    const FE = d.faction_events, zr = d.event_types.indexOf("zwischenruf");
+    for (let i = 0; i < FE.s.length; i++) if (FE.f[i] === faction && FE.t[i] === zr) per[FE.s[i]].calls += FE.n[i];
+  }
+  const ZF = d.zwischenfragen;
+  for (let i = 0; i < ZF.s.length; i++) if (faction < 0 || d.persons.faction[ZF.p[i]] === faction) per[ZF.s[i]].zwischenfragen++;
+  const toMin = (t) => Number(t.slice(0, 2)) * 60 + Number(t.slice(3, 5));
+  const out = {};
+  for (const p of d.periods.week) {
+    const t = { minutes: 0, reden: 0, words: 0, calls: 0, zwischenfragen: 0, applause: 0 };
+    for (const i of p.sessions) {
+      for (const k of WEEK_FIGURES) if (k !== "minutes") t[k] += per[i][k];
+      if (ses.start?.[i] && ses.end[i]) t.minutes += (toMin(ses.end[i]) - toMin(ses.start[i]) + 1440) % 1440;
+    }
+    t.days = new Set(p.sessions.map((i) => ses.date[i])).size;
+    out[p.key] = t;
+  }
+  return (d._weekTotals[ck] = out);
+}
+
+const median = (v) => {
+  const s = [...v].sort((a, b) => a - b), n = s.length;
+  return n ? (n % 2 ? s[(n - 1) / 2] : (s[n / 2 - 1] + s[n / 2]) / 2) : null;
+};
+
+/** The average sitting week of a legislative period ("durchschnittliche Sitzungswoche"): median of
+ *  every figure over its complete weeks with at least two sitting days (single days are special
+ *  sessions), for the same filter. Recomputed from the data on every load, so it moves with each week. */
+export function typicalWeek(d, lp, filter = {}) {
+  const T = weekTotals(d, filter);
+  const weeks = d.periods.week.filter((p) => p.lp === lp && !p.running && T[p.key].days >= 2);
+  const out = { n: weeks.length, lp };
+  for (const k of [...WEEK_FIGURES, "days"]) out[k] = median(weeks.map((p) => T[p.key][k]));
+  return out;
 }
 
 function topSpeeches(d, ok, kind, asc, n = 10) {

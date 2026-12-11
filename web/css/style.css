@@ -209,6 +209,31 @@ table.data tr:last-child td { border-bottom: 0; }
 .site-foot { background: var(--brand); color: rgb(255 255 255 / 0.85); font-size: 0.85rem; padding: 24px 0 40px; }
 .site-foot a { color: #ffffff; }
 
+/* sitting week: compact view (body.view-week), compared with the typical week */
+body.view-week #plenum, body.view-week #faction-table, body.view-week .table-wrap, body.view-week #faction-cards { display: none; }
+.cards.week-cards { grid-template-columns: repeat(3, minmax(0, 1fr)); margin-bottom: 24px; }
+.week-card { min-height: 170px; }
+.week-card .sub { padding-right: 0; }
+.week-card .sub.cmp-up, .week-card .sub.cmp-down { color: var(--brand-text); font-weight: 600; }
+.period-pick { display: flex; gap: 8px; }
+.period-pick #period-year { flex: 0 0 4.9rem; padding-right: 26px; }
+/* weeks need room for "KW 48 · 24.–27.11." next to the year */
+body.view-week .filter-row { grid-template-columns: auto minmax(16.8rem, 1.6fr) minmax(0, 1fr) auto; }
+.period-pick select[hidden] { display: none; }
+.week-days { display: grid; gap: 12px; padding: 8px 0 4px; }
+.day-row { display: grid; grid-template-columns: 6rem minmax(0, 1fr) 14.5rem; gap: 14px; align-items: center; font-size: 0.95rem; }
+.day-label strong { display: inline-block; width: 1.8em; }
+.day-track { position: relative; height: 28px; background: var(--surface-2); border-radius: 3px; }
+.day-track i { position: absolute; top: 0; bottom: 0; background: var(--brand); border-radius: 3px; }
+.day-meta { color: var(--text-2); font-variant-numeric: tabular-nums; }
+.day-axis { font-size: 0.72rem; color: var(--text-3); }
+.day-ticks { position: relative; height: 1em; }
+.day-ticks .tick { position: absolute; transform: translateX(-50%); }
+.week-nav { display: flex; justify-content: space-between; gap: 10px; margin-top: 14px; }
+.week-nav a { white-space: nowrap; padding: 8px 14px; border: 1px solid var(--brand-text); color: var(--brand-text); text-decoration: none;
+  border-radius: 4px; font: 600 0.9rem/1.2 "Inter", sans-serif; }
+.week-nav a:hover, .week-nav a:focus-visible { background: var(--brand); border-color: var(--brand); color: #ffffff; }
+
 /* dialog: dvh is the height actually visible on phones (address bar shown or not); 100vh assumes the bar
    is hidden, so with the bar shown the dialog was taller than the screen and its close button slid under the bar.
    The vh lines are the fallback for browsers without dvh/svh. */
@@ -292,6 +317,19 @@ body.view-profile main > section:not(#profile) { display: none; }
 }
 @media (max-width: 720px) {
   .filters { position: static; }
+  /* four period types: two rows of two on phones */
+  .fg-type .seg { display: grid; grid-template-columns: 1fr 1fr; height: auto; gap: 3px; }
+  .fg-type .seg button { height: 32px; }
+  .cards.week-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  body.view-week .filter-row { grid-template-columns: 1fr 1fr; }
+  body.view-week .fg-period { grid-column: 1 / -1; }
+  .week-card .big { font-size: 1.9rem; }
+  .week-card .sub .long { display: none; }
+  .week-card { min-height: 0; padding: 16px 14px 14px; }
+  .week-card .k { display: none; }
+  .day-row { grid-template-columns: 4.2rem minmax(0, 1fr); }
+  .day-meta { grid-column: 2; margin-top: -4px; font-size: 0.8rem; }
+  .day-axis > div:last-child { display: none; }
   .dialog-body { grid-template-columns: 1fr; }
   .bs-row { grid-template-columns: 5.5rem minmax(0, 1fr); }
   .seg button { font-size: 0.82rem; }

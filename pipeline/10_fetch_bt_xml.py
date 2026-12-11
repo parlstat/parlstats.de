@@ -8,7 +8,9 @@ the DIP API (search.dip.bundestag.de) and downloads each structured XML
 (fundstelle.xml_url) to data/raw/bt_xml/<lp>/<lp><no>.xml. An index
 (data/raw/bt_xml/index.json) keeps xml_hash and "aktualisiert" per protocol, so a
 re-run only downloads new or changed protocols (protocols are corrected after their
-first publication).
+first publication). Protocols listed in DIP without XML yet (published a few days after
+the sitting) go to data/raw/bt_xml/pending.json, so the dashboard can say that a sitting
+week is not complete yet.
 
 API key: environment variable DIP_API_KEY, otherwise the public key from the DIP
 documentation (rotates yearly, see intern/roadmap.md).
@@ -29,6 +31,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 OUT = ROOT / "data" / "raw" / "bt_xml"
 INDEX = OUT / "index.json"
+PENDING = OUT / "pending.json"
 API = "https://search.dip.bundestag.de/api/v1/plenarprotokoll"
 PUBLIC_KEY = "R2BZaee.DjdCyihKZMf8AOjtScubP2EVydegzjmBIQ"
 FIRST_STRUCTURED_LP = 19  # structured XML (DTD dbtplenarprotokoll) exists from LP 19 on
@@ -69,6 +72,7 @@ def main() -> None:
     key = os.environ.get("DIP_API_KEY", PUBLIC_KEY)
     index = json.loads(INDEX.read_text(encoding="utf-8")) if INDEX.exists() else {}
     new = changed = 0
+    pending = []
     for lp in range(lp_from, lp_to + 1):
         docs = list_protocols(lp, key)
         print(f"LP {lp}: {len(docs)} Protokolle in DIP")
@@ -76,6 +80,8 @@ def main() -> None:
             url = d.get("fundstelle", {}).get("xml_url")
             if not url:
                 print(f"  {d['dokumentnummer']}: keine XML")
+                if d.get("datum"):
+                    pending.append({"lp": lp, "no": int(d["dokumentnummer"].split("/")[1]), "date": d["datum"]})
                 continue
             num = d["dokumentnummer"]
             path = OUT / str(lp) / Path(urllib.parse.urlparse(url).path).name
@@ -90,7 +96,8 @@ def main() -> None:
                           "aktualisiert": d.get("aktualisiert"), "file": str(path.relative_to(OUT))}
             time.sleep(0.3)  # be polite to dserver.bundestag.de
         INDEX.write_text(json.dumps(index, ensure_ascii=False, indent=1, sort_keys=True), encoding="utf-8")
-    print(f"neu: {new}, geändert: {changed}, gesamt im Index: {len(index)}")
+    PENDING.write_text(json.dumps(pending, ensure_ascii=False, indent=1), encoding="utf-8")
+    print(f"neu: {new}, geändert: {changed}, gesamt im Index: {len(index)}, ohne XML: {len(pending)}")
 
 
 if __name__ == "__main__":

@@ -3,8 +3,8 @@
 Quellcode von [parlstats.de](https://parlstats.de). Kontakt: kontakt@parlstats.de
 
 Statistiken zum Bundestagsplenum im Stil eines Jahresrückblicks: Dashboard zum
-Selbstfiltern plus Social-Media-Kacheln zum Teilen. Kalenderjahr, Wahlperiode und
-Parlamentsjahr; Ebenen Redner:innen, Gesamtplenum und Fraktionen.
+Selbstfiltern plus Social-Media-Kacheln zum Teilen. Kalenderjahr, Wahlperiode,
+Parlamentsjahr und Sitzungswoche; Ebenen Redner:innen, Gesamtplenum und Fraktionen.
 
 Datenstand: alle Plenarsitzungen der 19. bis 21. Wahlperiode (seit 24.10.2017) aus den
 XML-Protokollen des Bundestages, laufend aktualisierbar (manuell per `make update`). Ältere Wahlperioden folgen aus
@@ -30,12 +30,22 @@ make importlog  # letzte Läufe des Importprotokolls
 
 | Schritt | Skript | Ergebnis |
 |---|---|---|
-| fetch | `pipeline/10_fetch_bt_xml.py` | `data/raw/bt_xml/<lp>/*.xml` + `index.json` (nur neue/geänderte Protokolle, über die DIP-API; optional `DIP_API_KEY`) |
+| fetch | `pipeline/10_fetch_bt_xml.py` | `data/raw/bt_xml/<lp>/*.xml` + `index.json` (nur neue/geänderte Protokolle, über die DIP-API; optional `DIP_API_KEY`); angekündigte Sitzungen ohne XML in `pending.json` |
 | stammdaten | `pipeline/11_import_stammdaten.py` | `data/src_stammdaten.sqlite` (Personen, Fraktionen, Mandate, Wahlperioden) |
 | xml | `pipeline/12_parse_bt_xml.py` | `data/src_bt_xml.sqlite` |
 | merge | `pipeline/13_merge.py` | `data/parla_stats.sqlite` (LP ≤ 18 GermaParl, ab LP 19 XML; Sitze pro Tag) |
 | checks | `pipeline/20_checks.py` | Qualitätsschranken + Importprotokoll `data/import_log.sqlite`; bei FAIL bricht `make` vor dem Export ab, `stats.json` bleibt auf dem letzten guten Stand |
-| export | `pipeline/03_export_web.py` | `web/data/stats.json` |
+| export | `pipeline/03_export_web.py` | `web/data/stats.json` (mit `meta.pending`: Sitzungswochen mit ausstehenden Protokollen gelten als unvollständig) |
+
+**Wöchentliche Aktualisierung (nach einer Sitzungswoche):** Der Bundestag veröffentlicht das
+XML meist einige Tage nach der Sitzung; am besten Anfang der Folgewoche aktualisieren.
+
+```bash
+make update                 # neue Protokolle holen, prüfen, stats.json schreiben (bei FAIL kein Export)
+make test                   # Unit-Tests auf den neuen Daten
+git add web/data/stats.json && git commit -m "Daten: Plenarprotokolle bis <Datum>"
+git push                    # GitHub Actions: Tests, Browser-Tests, Seite bauen, veröffentlichen (~8 Min.)
+```
 
 Gemeinsame Regeln (Fraktionen, Zwischenruf-Parser, Schema) stehen in `pipeline/common.py`.
 
