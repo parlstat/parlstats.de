@@ -228,7 +228,10 @@ function bindEvents() {
   $("#share-factions").addEventListener("click", () => openTile(factionTile()));
   $("#share-week").addEventListener("click", () => openTile(weekTile()));
   let t;
-  window.addEventListener("resize", () => { clearTimeout(t); t = setTimeout(renderTimeline, 120); });
+  window.addEventListener("resize", () => {
+    clearTimeout(t);
+    t = setTimeout(() => { renderTimeline(); if (!$("#period-picker").hidden) sizePicker(); }, 120);
+  });
   document.addEventListener("click", (e) => {
     const b = e.target.closest("[data-tile]");
     if (b && tileRegistry[b.dataset.tile]) openTile(tileRegistry[b.dataset.tile]);
@@ -398,9 +401,17 @@ function renderPeriodControls() {
 }
 
 let pickerMonth = null;   // "2026-12": month shown in the day picker
+// the picker starts at the left edge of the period field and ends at the right edge of the filter row
+function sizePicker() {
+  const el = $("#period-picker");
+  const left = $(".fg-period").getBoundingClientRect().left;
+  const right = Math.max(...[...document.querySelectorAll(".filter-row > .fgroup")].map((g) => g.getBoundingClientRect().right));
+  el.style.width = `${Math.round(right - left)}px`;
+}
 function openPicker() {
   pickerMonth = A.period.last.slice(0, 7);
   $("#period-picker").hidden = false;
+  sizePicker();
   $("#period-open").setAttribute("aria-expanded", "true");
   renderPicker();
   ($("#period-picker [aria-current=true]") ?? $("#period-picker button"))?.focus({ preventScroll: true });
