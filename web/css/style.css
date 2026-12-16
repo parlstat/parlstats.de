@@ -258,7 +258,12 @@ body.view-compact #plenum, body.view-compact #faction-table, body.view-compact .
 .pick-col { display: flex; flex-direction: column; gap: 2px; }
 .pick-col button[data-key] { text-align: left; padding: 7px 10px; }
 .pick-cols { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
-.pick-scroll { max-height: 60vh; max-height: 60dvh; overflow-y: auto; display: grid; gap: 14px; padding-right: 4px; }
+.pick-scroll { max-height: 60vh; max-height: 60dvh; overflow-y: auto; padding-right: 4px; }
+/* one band per year: the year large on the left (sticky while its months scroll by), a rule between years */
+.pick-year { display: grid; grid-template-columns: 3.6rem minmax(0, 1fr); gap: 12px; padding: 12px 0; border-top: 1px solid var(--border); }
+.pick-year:first-child { border-top: 0; padding-top: 2px; }
+.picker .pick-year h4 { position: sticky; top: 0; align-self: start; margin: 0; padding-top: 1px;
+  font: 700 1.05rem/1.2 "Inter", sans-serif; color: var(--text); background: var(--surface); }
 .pick-months { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 8px 10px; }
 .pick-month span { display: block; font-size: 0.7rem; color: var(--text-3); margin-bottom: 2px; }
 .pick-weeks { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 3px; }
@@ -370,6 +375,9 @@ body.view-profile main > section:not(#profile) { display: none; }
   .seg .lbl-l { display: none; }
   .seg .lbl-s { display: inline; }
   .pick-months { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  /* phones: the year as a sticky heading above its months */
+  .pick-year { grid-template-columns: 1fr; gap: 6px; }
+  .picker .pick-year h4 { padding: 2px 0 4px; z-index: 1; }
   .week-card .big { font-size: 1.9rem; }
   .week-card .sub .long { display: none; }
   .week-card { min-height: 0; padding: 16px 14px 14px; }
