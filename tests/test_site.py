@@ -52,7 +52,8 @@ def test_sitemap_urls_exist():
 def test_expected_paths():
     for path in ("jahr/2026/", "jahr/2026/meiste-reden/", "jahr/2026/meiste-reden/spd/", "wp/21/sitzungstage/",
                  "pj/2025-26/lauteste-fraktion/", "abgeordnete/11003231/",
-                 "woche/2026-48/", "woche/2026-48/die-woche/", "woche/2026-48/meiste-reden/", "woche/2021-02/"):
+                 "woche/2026-48/", "woche/2026-48/die-woche/", "woche/2026-48/meiste-reden/", "woche/2021-02/",
+                 "gesamt/", "gesamt/laengste-rede/", "gesamt/meiste-reden/spd/"):
         assert path in pages(), path
 
 
@@ -167,3 +168,9 @@ def test_week_pages():
     assert 'href="/?woche=2026-48#week"' in page, "Dashboard-Link zur Wochenübersicht"
     overview = pages()["kacheln/"]
     assert "Sitzungswochen" in overview and 'href="/woche/2026-48/"' in overview
+
+
+def test_no_day_pages():
+    """Sitting days exist only in the dashboard (too many for static pages)."""
+    assert not [p for p in pages() if p.startswith("tag/")]
+    assert 'href="/gesamt/"' in pages()["kacheln/"]

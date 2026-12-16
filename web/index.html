@@ -39,14 +39,22 @@
       <div class="fgroup fg-type">
         <span class="flabel" id="lbl-type">Zeiteinheit</span>
         <div class="seg" role="radiogroup" aria-labelledby="lbl-type" id="period-type">
-          <button role="radio" data-type="lp">Wahlperiode</button>
-          <button role="radio" data-type="parl_year">Parlamentsjahr</button>
-          <button role="radio" data-type="year">Kalenderjahr</button>
-          <button role="radio" data-type="week">Sitzungswoche</button>
+          <button role="radio" data-type="all">Gesamt</button>
+          <button role="radio" data-type="lp" aria-label="Wahlperiode"><span class="lbl-l">Wahlperiode</span><span class="lbl-s">WP</span></button>
+          <button role="radio" data-type="year">Jahr</button>
+          <button role="radio" data-type="week">Woche</button>
+          <button role="radio" data-type="day">Tag</button>
         </div>
       </div>
-      <div class="fgroup fg-period"><span class="flabel" id="lbl-period">Zeitraum</span>
-        <div class="period-pick"><select id="period-year" aria-label="Jahr" hidden></select><select id="period-key" aria-labelledby="lbl-period"></select></div></div>
+      <div class="fgroup fg-period"><div class="flabel-row"><span class="flabel" id="lbl-period">Zeitraum</span>
+          <button type="button" id="period-latest" class="flabel-link" hidden>Zum neuesten ›</button></div>
+        <div class="stepper" role="group" aria-labelledby="lbl-period">
+          <button type="button" id="period-prev" class="step" aria-label="Vorheriger Zeitraum">‹</button>
+          <button type="button" id="period-open" class="step-label" aria-haspopup="true" aria-expanded="false" aria-controls="period-picker"><span id="period-current"></span></button>
+          <button type="button" id="period-next" class="step" aria-label="Nächster Zeitraum">›</button>
+        </div>
+        <div id="period-picker" class="picker" role="region" aria-label="Zeitraum wählen" hidden></div>
+      </div>
       <label class="fgroup"><span class="flabel">Fraktion</span><select id="faction"></select></label>
       <div class="fgroup">
         <span class="flabel" id="lbl-gov">Regierung</span>
@@ -71,12 +79,11 @@
       <div class="cards week-cards" id="week-cards"></div>
       <figure class="chart-card">
         <figcaption>
-          <strong>Die Sitzungstage</strong>
+          <strong id="week-days-title">Die Sitzungstage</strong>
           <span>Von der Eröffnung bis zum Schluss der Sitzung</span>
         </figcaption>
         <div class="week-days" id="week-days"></div>
       </figure>
-      <nav class="week-nav" id="week-nav" aria-label="Andere Sitzungswochen"></nav>
     </section>
 
     <section id="highlights" aria-labelledby="h-highlights">
@@ -165,6 +172,7 @@
           <li><strong>Zwischenrufe</strong> werden aus den Klammervermerken der Protokolle gelesen. Namentliche Rufe zählen für die Person und ihre Fraktion, Zurufe einer ganzen Fraktion („Zurufe von der SPD") nur für die Fraktion.</li>
           <li><strong>Fragen</strong> sind Zwischenfragen in Debatten und Fragen von Abgeordneten in Fragestunde und Regierungsbefragung.</li>
           <li><strong>Sitzungswoche:</strong> alle Sitzungen einer Kalenderwoche. Verglichen wird mit einer durchschnittlichen Sitzungswoche derselben Wahlperiode: dem Median aller vollständigen Sitzungswochen mit mindestens zwei Sitzungstagen, neu berechnet mit jeder Woche. Mit Fraktionsfilter gelten Reden, Wörter, Beifall, Zwischenrufe und Zwischenfragen für die Fraktion, die Sitzungszeit für das ganze Plenum.</li>
+          <li><strong>Sitzungstag:</strong> alle Sitzungen eines Tages, verglichen mit dem Median aller Sitzungstage derselben Wahlperiode. <strong>Gesamt:</strong> alle Protokolle im Korpus zusammen, über mehrere Wahlperioden mit wechselnden Fraktionen.</li>
           <li><strong>Berliner Stunde:</strong> Im Bundestag wird Redezeit nach Fraktionsstärke verteilt. Verglichen wird der Wortanteil in Debatten mit dem tagesgenauen Sitzanteil. Ist die Option „Regierungsmitglieder einbeziehen" aktiv, werden Reden von Regierungsmitgliedern der Fraktion ihrer Partei zugerechnet.</li>
           <li>Reden, Zwischenfragen und Rednerinnen und Redner sind in den Protokollen ausgezeichnet. Kurzinterventionen, Zwischenrufe und Beifall werden automatisch aus dem Text gelesen. Für die 19. WP weicht die Zahl der Reden um weniger als 1 % von der manuell geprüften GermaParl-Annotation ab. Fraktionszugehörigkeit und Sitzverteilung kommen aus den Stammdaten der Abgeordneten.</li>
           <li><strong>Ältere Wahlperioden:</strong> Die Protokolle bis 2017 (1. bis 18. Wahlperiode) liegen beim Bundestag nicht als strukturiertes XML vor. Sie werden aus dem <a href="https://polmine.github.io/corpora/">GermaParl-Korpus des PolMine-Projekts</a> (v2.1.0, <a href="https://doi.org/10.5281/zenodo.12794676">doi:10.5281/zenodo.12794676</a>, CC BY-SA 4.0) ergänzt; das Korpus dient außerdem als Prüfmaßstab für die Auswertung der 19. Wahlperiode. Herzlichen Dank an Andreas Blätte, Christoph Leonhardt und alle anderen im PolMine-Projekt für ihre großartige Arbeit an GermaParl.</li>

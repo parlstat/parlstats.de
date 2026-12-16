@@ -50,8 +50,8 @@ SITE = "https://parlstats.de"
 DOMAIN = "parlstats.de"
 CONTACT = "kontakt@parlstats.de"   # feedback and error reports (also web/js/share.js, impressum)
 PERSON_CHUNKS = 8
-TYPE_ORDER = {"year": 0, "lp": 1, "parl_year": 2, "week": 3}
-TYPE_LABEL = {"week": "Sitzungswochen", "year": "Kalenderjahre", "lp": "Wahlperioden", "parl_year": "Parlamentsjahre"}
+TYPE_ORDER = {"all": 0, "year": 1, "lp": 2, "parl_year": 3, "week": 4}   # sitting days: dashboard only
+TYPE_LABEL = {"all": "Gesamt", "week": "Sitzungswochen", "year": "Kalenderjahre", "lp": "Wahlperioden", "parl_year": "Parlamentsjahre"}
 WEEK_BATCH = 25   # sitting weeks per headless export (about 200 weeks, one browser start each would be slow)
 e = functools.partial(html.escape, quote=True)
 
@@ -271,7 +271,7 @@ def overview_page(periods: list[dict], meta: dict) -> str:
     groups = []
     for typ in sorted(TYPE_LABEL, key=TYPE_ORDER.get):
         ps = sorted((p for p in periods if p["type"] == typ), key=lambda p: p["first"], reverse=True)
-        link = lambda p: f'<li><a href="/{e(p["path"])}">{e(p["short"] if typ != "lp" else p["label"])}</a></li>'
+        link = lambda p: f'<li><a href="/{e(p["path"])}">{e(p["label"] if typ in ("lp", "all") else p["short"])}</a></li>'
         if typ == "week":   # about 200 weeks: one line per year
             years: dict[str, list[dict]] = {}
             for p in ps:

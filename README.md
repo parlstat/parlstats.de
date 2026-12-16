@@ -3,8 +3,9 @@
 Quellcode von [parlstats.de](https://parlstats.de). Kontakt: kontakt@parlstats.de
 
 Statistiken zum Bundestagsplenum im Stil eines Jahresrückblicks: Dashboard zum
-Selbstfiltern plus Social-Media-Kacheln zum Teilen. Kalenderjahr, Wahlperiode,
-Parlamentsjahr und Sitzungswoche; Ebenen Redner:innen, Gesamtplenum und Fraktionen.
+Selbstfiltern plus Social-Media-Kacheln zum Teilen. Zeiteinheiten Gesamt, Wahlperiode,
+Kalender- und Parlamentsjahr, Sitzungswoche und Sitzungstag (nur im Dashboard, ohne statische
+Kachelseiten); Ebenen Redner:innen, Gesamtplenum und Fraktionen.
 
 Datenstand: alle Plenarsitzungen der 19. bis 21. Wahlperiode (seit 24.10.2017) aus den
 XML-Protokollen des Bundestages, laufend aktualisierbar (manuell per `make update`). Ältere Wahlperioden folgen aus

@@ -209,17 +209,12 @@ table.data tr:last-child td { border-bottom: 0; }
 .site-foot { background: var(--brand); color: rgb(255 255 255 / 0.85); font-size: 0.85rem; padding: 24px 0 40px; }
 .site-foot a { color: #ffffff; }
 
-/* sitting week: compact view (body.view-week), compared with the typical week */
-body.view-week #plenum, body.view-week #faction-table, body.view-week .table-wrap, body.view-week #faction-cards { display: none; }
+/* sitting week and day: compact view (body.view-compact), compared with the average week/day */
+body.view-compact #plenum, body.view-compact #faction-table, body.view-compact .table-wrap, body.view-compact #faction-cards { display: none; }
 .cards.week-cards { grid-template-columns: repeat(3, minmax(0, 1fr)); margin-bottom: 24px; }
 .week-card { min-height: 170px; }
 .week-card .sub { padding-right: 0; }
 .week-card .sub.cmp-up, .week-card .sub.cmp-down { color: var(--brand-text); font-weight: 600; }
-.period-pick { display: flex; gap: 8px; }
-.period-pick #period-year { flex: 0 0 4.9rem; padding-right: 26px; }
-/* weeks need room for "KW 48 · 24.–27.11." next to the year */
-body.view-week .filter-row { grid-template-columns: auto minmax(16.8rem, 1.6fr) minmax(0, 1fr) auto; }
-.period-pick select[hidden] { display: none; }
 .week-days { display: grid; gap: 12px; padding: 8px 0 4px; }
 .day-row { display: grid; grid-template-columns: 6rem minmax(0, 1fr) 14.5rem; gap: 14px; align-items: center; font-size: 0.95rem; }
 .day-label strong { display: inline-block; width: 1.8em; }
@@ -229,10 +224,61 @@ body.view-week .filter-row { grid-template-columns: auto minmax(16.8rem, 1.6fr) 
 .day-axis { font-size: 0.72rem; color: var(--text-3); }
 .day-ticks { position: relative; height: 1em; }
 .day-ticks .tick { position: absolute; transform: translateX(-50%); }
-.week-nav { display: flex; justify-content: space-between; gap: 10px; margin-top: 14px; }
-.week-nav a { white-space: nowrap; padding: 8px 14px; border: 1px solid var(--brand-text); color: var(--brand-text); text-decoration: none;
-  border-radius: 4px; font: 600 0.9rem/1.2 "Inter", sans-serif; }
-.week-nav a:hover, .week-nav a:focus-visible { background: var(--brand); border-color: var(--brand); color: #ffffff; }
+
+/* period: zoom level (segment) + ‹ point in time › with a picker below (calendar-app pattern) */
+.seg .lbl-s { display: none; }
+.filter-row { grid-template-columns: auto minmax(17rem, 1.5fr) minmax(0, 1fr) auto; }
+.fg-period { position: relative; }
+.stepper { display: flex; height: 38px; gap: 4px; }
+.stepper button { font: 600 0.92rem "Inter", sans-serif; color: var(--text); background: var(--surface); border: 1px solid var(--border);
+  border-radius: 4px; cursor: pointer; }
+.stepper .step { flex: 0 0 38px; font-size: 1.25rem; line-height: 1; color: var(--brand-text); }
+.stepper .step:disabled { color: var(--text-3); opacity: 0.45; cursor: default; }
+.stepper .step-label { flex: 1; min-width: 0; padding: 0 30px 0 12px; text-align: left; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-weight: 500;
+  background-image: linear-gradient(45deg, transparent 50%, var(--text-3) 50%), linear-gradient(135deg, var(--text-3) 50%, transparent 50%);
+  background-position: calc(100% - 17px) 50%, calc(100% - 12px) 50%; background-size: 5px 5px; background-repeat: no-repeat; }
+.stepper .step-label[aria-expanded="true"] { border-color: var(--brand-text); }
+.flabel-row { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+.flabel-link { border: 0; background: none; padding: 0; font: 600 0.72rem "Inter", sans-serif; color: var(--brand-text); cursor: pointer; }
+.flabel-link:hover, .flabel-link:focus-visible { text-decoration: underline; }
+.flabel-link[hidden] { display: none; }
+.stepper.single .step { display: none; }
+.stepper.single .step-label { background-image: none; cursor: default; color: var(--text); }
+.stepper button:hover:not(:disabled), .stepper button:focus-visible { border-color: var(--brand-text); }
+.picker { position: absolute; top: calc(100% + 6px); left: 0; z-index: 20; width: min(36rem, calc(100vw - 32px)); padding: 14px;
+  background: var(--surface); border: 1px solid var(--border); border-radius: 6px; box-shadow: 0 10px 30px rgb(0 0 0 / 0.18); }
+.picker[hidden] { display: none; }
+.picker h4 { margin: 0 0 6px; font-size: 0.8rem; color: var(--text-3); font-weight: 600; }
+.picker button[data-key] { font: 500 0.92rem "Inter", sans-serif; color: var(--text); background: transparent; border: 1px solid transparent; border-radius: 4px; cursor: pointer; }
+.picker button[data-key]:hover, .picker button[data-key]:focus-visible { border-color: var(--brand-text); }
+.picker button[aria-current="true"] { background: var(--brand); color: #ffffff; }
+.pick-hint { margin: 0 0 10px; font-size: 0.8rem; color: var(--text-3); }
+.pick-hint:last-child { margin: 10px 0 0; }
+.pick-col { display: flex; flex-direction: column; gap: 2px; }
+.pick-col button[data-key] { text-align: left; padding: 7px 10px; }
+.pick-cols { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+.pick-scroll { max-height: 60vh; max-height: 60dvh; overflow-y: auto; display: grid; gap: 14px; padding-right: 4px; }
+.pick-months { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 8px 10px; }
+.pick-month span { display: block; font-size: 0.7rem; color: var(--text-3); margin-bottom: 2px; }
+.pick-weeks { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 3px; }
+.pick-weeks > * { aspect-ratio: 1; border-radius: 3px; background: var(--surface-2); min-width: 0; }
+.picker .pick-weeks button[data-key] { padding: 0; border: 0; }
+.picker .pick-weeks .lv1 { background: color-mix(in oklab, var(--brand-text) 30%, var(--surface-2)); }
+.picker .pick-weeks .lv2 { background: color-mix(in oklab, var(--brand-text) 50%, var(--surface-2)); }
+.picker .pick-weeks .lv3 { background: color-mix(in oklab, var(--brand-text) 72%, var(--surface-2)); }
+.picker .pick-weeks .lv4 { background: var(--brand-text); }
+.picker .pick-weeks button[aria-current="true"] { outline: 3px solid #d97706; outline-offset: 1px; }
+.picker .pick-weeks button:hover, .picker .pick-weeks button:focus-visible { outline: 2px solid var(--text); outline-offset: 1px; }
+.pick-head { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
+.pick-head strong { flex: 1; }
+.pick-head select { width: auto; height: 32px; }
+.pick-nav { width: 32px; height: 32px; font-size: 1.2rem; color: var(--brand-text); background: transparent; border: 1px solid var(--border); border-radius: 4px; cursor: pointer; }
+span.pick-nav { border: 0; }
+.pick-days { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 3px; text-align: center; }
+.pick-days b { font-size: 0.72rem; color: var(--text-3); font-weight: 600; padding-bottom: 2px; }
+.pick-days span { padding: 7px 0; color: var(--text-3); opacity: 0.6; font-size: 0.88rem; }
+.picker .pick-days button[data-key] { padding: 7px 0; background: var(--surface-2); font-weight: 600; }
+.picker .pick-days button[aria-current="true"] { background: var(--brand); }
 
 /* dialog: dvh is the height actually visible on phones (address bar shown or not); 100vh assumes the bar
    is hidden, so with the bar shown the dialog was taller than the screen and its close button slid under the bar.
@@ -316,13 +362,14 @@ body.view-profile main > section:not(#profile) { display: none; }
   .chips { flex-wrap: wrap; overflow: visible; }
 }
 @media (max-width: 720px) {
-  .filters { position: static; }
-  /* four period types: two rows of two on phones */
-  .fg-type .seg { display: grid; grid-template-columns: 1fr 1fr; height: auto; gap: 3px; }
-  .fg-type .seg button { height: 32px; }
+  .filters { position: relative; }   /* not sticky on phones; stays above the cards for the picker */
+  .fg-type .seg button { padding: 0 4px; }
   .cards.week-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
-  body.view-week .filter-row { grid-template-columns: 1fr 1fr; }
-  body.view-week .fg-period { grid-column: 1 / -1; }
+  .fg-period { grid-column: 1 / -1; }
+  .seg .lbl-l { display: none; }
+  .seg .lbl-s { display: inline; }
+  .pick-months { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .picker { width: 100%; }
   .week-card .big { font-size: 1.9rem; }
   .week-card .sub .long { display: none; }
   .week-card { min-height: 0; padding: 16px 14px 14px; }

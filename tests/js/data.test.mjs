@@ -9,7 +9,8 @@ import { fileURLToPath } from "node:url";
 
 const root = fileURLToPath(new URL("../../", import.meta.url));
 const src = readFileSync(`${root}web/js/data.js`, "utf8");
-const { prepare, aggregate, personProfile, MIN_SPEECHES_FOR_AVG, isoWeek, fmtRange, weekTotals, typicalWeek } =
+const { prepare, aggregate, personProfile, MIN_SPEECHES_FOR_AVG, isoWeek, fmtRange, weekTotals, typicalWeek,
+  periodTotals, typicalPeriod } =
   await import(`data:text/javascript;base64,${Buffer.from(src).toString("base64")}`);
 
 const jsonPath = `${root}web/data/stats.json`;
@@ -28,8 +29,8 @@ function badNumbers(obj, path = "", out = []) {
   return out;
 }
 
-test("periods exist for all four period types", { skip }, () => {
-  for (const type of ["lp", "parl_year", "year", "week"]) {
+test("periods exist for all six period types", { skip }, () => {
+  for (const type of ["all", "lp", "parl_year", "year", "week", "day"]) {
     assert.ok(D.periods[type].length > 0, type);
     for (const p of D.periods[type]) {
       assert.ok(p.sessions.length > 0, `${type} ${p.key} ohne Sitzungen`);
@@ -39,8 +40,8 @@ test("periods exist for all four period types", { skip }, () => {
 });
 
 test("every period aggregates without NaN and with consistent totals", { skip }, () => {
-  for (const type of ["lp", "parl_year", "year", "week"]) {
-    for (const p of D.periods[type]) {
+  for (const type of ["all", "lp", "parl_year", "year", "week", "day"]) {
+    for (const p of type === "day" ? D.periods.day.slice(-40) : D.periods[type]) {
       const A = aggregate(D, { ...base, periodType: type, periodKey: p.key });
       const where = `${type} ${p.key}`;
       assert.deepEqual(badNumbers(A), [], `${where}: NaN/Infinity`);
@@ -186,4 +187,31 @@ test("a week with announced but unpublished protocols is marked incomplete", { s
   assert.ok(P.running);
   assert.match(P.note, /noch nicht veröffentlicht/);
   assert.equal(typicalWeek(d, last.lp).n, typicalWeek(D, last.lp).n - (last.running ? 0 : 1));
+});
+
+test("Gesamt covers every session, each sitting day is one date", { skip }, () => {
+  assert.equal(D.periods.all.length, 1);
+  assert.equal(D.periods.all[0].sessions.length, D.sessions.date.length);
+  assert.match(D.periods.all[0].label, /^Gesamt \d{4}–\d{4}$/);
+  const dates = new Set(D.sessions.date);
+  assert.equal(D.periods.day.length, dates.size);
+  for (const p of D.periods.day) {
+    assert.ok(p.sessions.every((i) => D.sessions.date[i] === p.key), p.key);
+    assert.equal(p.short, `${p.key.slice(8)}.${p.key.slice(5, 7)}.${p.key.slice(0, 4)}`);
+  }
+});
+
+test("day totals match the aggregate, the average day is the median of all days", { skip }, () => {
+  const T = periodTotals(D, "day");
+  for (const p of D.periods.day.slice(-20)) {
+    const A = aggregate(D, { ...base, periodType: "day", periodKey: p.key });
+    assert.equal(T[p.key].reden, A.plenum.totals.reden, p.key);
+    assert.equal(T[p.key].minutes, A.plenum.totalMinutes, p.key);
+  }
+  const lp = D.periods.lp.at(-1).key;
+  const typ = typicalPeriod(D, "day", lp);
+  assert.equal(typ.n, D.periods.day.filter((p) => p.lp === lp).length);
+  const reden = D.periods.day.filter((p) => p.lp === lp).map((p) => T[p.key].reden);
+  // median: at most half below and at most half above (days with equal counts tie at the median)
+  assert.ok(reden.filter((v) => v < typ.reden).length <= reden.length / 2 && reden.filter((v) => v > typ.reden).length <= reden.length / 2, "kein Median");
 });

@@ -1,7 +1,7 @@
 // cdp.mjs — tiny Chrome DevTools Protocol driver for the navigation tests (no npm packages).
 // Starts headless Chromium (CHROME_BIN or Playwright's chrome-headless-shell) and a static server.
 import { spawn } from "node:child_process";
-import { existsSync, mkdtempSync, readdirSync, rmSync } from "node:fs";
+import { existsSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir, homedir } from "node:os";
 import { join } from "node:path";
 import { createServer } from "node:net";
@@ -104,6 +104,11 @@ export async function launch({ width = 1280, height = 900, mobile = false } = {}
         await send("Input.dispatchKeyEvent", { type, key, code, windowsVirtualKeyCode: keyCode, nativeVirtualKeyCode: keyCode });
       }
       await sleep(150);
+    },
+    /** PNG of the viewport (for looking at a layout while developing) */
+    async screenshot(path) {
+      const r = await send("Page.captureScreenshot", { format: "png" });
+      writeFileSync(path, Buffer.from(r.data, "base64"));
     },
     async back() { await page.eval("history.back()"); await sleep(400); },
     async close() { ws.close(); proc.kill(); await sleep(100); rmSync(profile, { recursive: true, force: true }); },

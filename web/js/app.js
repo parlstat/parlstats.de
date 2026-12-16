@@ -1,5 +1,5 @@
 // app.js — dashboard UI: filters, rankings, charts, share dialog.
-import { loadData, aggregate, fmtDate, personProfile, MIN_SPEECHES_FOR_AVG, weekTotals, typicalWeek } from "./data.js";
+import { loadData, aggregate, fmtDate, personProfile, MIN_SPEECHES_FOR_AVG, periodTotals, typicalPeriod } from "./data.js";
 import { FORMATS, renderTile, ensureFonts, canvasToBlob } from "./tiles.js";
 import { markSvg } from "./brand.js";
 import { SHARE_ICON, SHARE_STATUS, share, copy, reportHref } from "./share.js";
@@ -14,6 +14,8 @@ let D, A;
 // default view: the current calendar year (the latest one with sessions)
 const DEFAULT_TYPE = "year";
 const state = { periodType: DEFAULT_TYPE, periodKey: null, faction: -1, includeGov: true, metric: "reden", mdb: null };
+// the zoom level "Jahr" covers calendar and parliamentary years; the last one used is kept
+let yearType = DEFAULT_TYPE;
 
 // --- helpers -------------------------------------------------------------------
 const wpm = () => D.meta.words_per_minute;
@@ -49,11 +51,14 @@ function filterNote({ faction = false, gov = false } = {}) {
 const withNote = (note, sub) => [note, sub].filter(Boolean).join("; ");
 // "2026" | "in der 21. Wahlperiode" | "im Parlamentsjahr 2025/26" | "in der Sitzungswoche 24.–27.11.2026"
 const when = () => ({ year: A.period.key, lp: `in der ${A.period.key}. Wahlperiode`, parl_year: `im Parlamentsjahr ${A.period.key}`,
-  week: `in der Sitzungswoche ${A.period.short}` }[A.period.type]);
+  week: `in der Sitzungswoche ${A.period.short}`, day: `am ${A.period.short}`, all: `von ${A.period.short.replace("–", " bis ")}` }[A.period.type]);
 // "im Bundestag 2026" | "im Bundestag der 21. Wahlperiode" | "im Bundestag im Parlamentsjahr 2025/26" | "im Bundestag in der Sitzungswoche …"
 const inBT = () => ({ year: `im Bundestag ${A.period.key}`, lp: `im Bundestag der ${A.period.key}. Wahlperiode`,
-  parl_year: `im Bundestag im Parlamentsjahr ${A.period.key}`, week: `im Bundestag in der Sitzungswoche ${A.period.short}` }[A.period.type]);
-const isWeek = () => state.periodType === "week";
+  parl_year: `im Bundestag im Parlamentsjahr ${A.period.key}`, week: `im Bundestag in der Sitzungswoche ${A.period.short}`,
+  day: `im Bundestag am ${A.period.short}`, all: `im Bundestag von ${A.period.short.replace("–", " bis ")}` }[A.period.type]);
+// sitting week and sitting day: compact view, compared with the average week/day of the legislative period
+const isCompact = () => state.periodType === "week" || state.periodType === "day";
+const isDay = () => state.periodType === "day";
 const mio = (v) => `${(v / 1e6).toLocaleString("de-DE", { maximumFractionDigits: 1, minimumFractionDigits: 1 })} Mio.`;
 const capFirst = (t) => t.charAt(0).toUpperCase() + t.slice(1);
 // share text from the tile sentence: "Die längste Rede im Bundestag 2026 hielt Lars Klingbeil (SPD): 4.525 Wörter (≈ 38 Min. …)."
@@ -70,10 +75,11 @@ const facLabel = (name) => (name === "fraktionslos" ? "Fraktionslose" : `Fraktio
 // --- stable URLs (intern/veroeffentlichung.md) ---------------------------------------
 // Paths, tile IDs and query parameters are public once shared: never rename them.
 const SITE = "https://parlstats.de";
-const PERIOD_PATH = { lp: "wp", year: "jahr", parl_year: "pj", week: "woche" };   // woche=2026-48 (ISO week)
+// woche=2026-48 (ISO week), tag=2026-12-10, gesamt (no value)
+const PERIOD_PATH = { lp: "wp", year: "jahr", parl_year: "pj", week: "woche", day: "tag", all: "gesamt" };
 const urlKey = (type, key) => (type === "parl_year" ? key.replace("/", "-") : key);       // 2026/27 -> 2026-27
-const fromUrlKey = (type, key) => (type === "parl_year" ? key.replace("-", "/") : key);
-const periodPath = (type, key) => `${PERIOD_PATH[type]}/${urlKey(type, key)}/`;
+const fromUrlKey = (type, key) => (type === "parl_year" ? key.replace("-", "/") : type === "all" ? "gesamt" : key);
+const periodPath = (type, key) => (type === "all" ? "gesamt/" : `${PERIOD_PATH[type]}/${urlKey(type, key)}/`);
 const facSlug = (f) => slug(D.factions[f]);                                              // CDU/CSU -> cdu-csu
 const SPEAKER_SLUG = { reden: "meiste-reden", words: "meiste-woerter", calls: "meiste-zwischenrufe",
   questions: "meiste-fragen", longest: "laengste-rede", avg: "laengste-reden-im-schnitt", shortest: "kuerzeste-rede",
@@ -147,7 +153,8 @@ async function init() {
   }
 }
 
-// Query parameters (frozen for v1, intern/veroeffentlichung.md): one of jahr=2026 | wp=21 | pj=2026-27 | woche=2026-48,
+// Query parameters (frozen for v1, intern/veroeffentlichung.md): one of jahr=2026 | wp=21 | pj=2026-27 | woche=2026-48
+// | tag=2026-12-10 | gesamt,
 // f faction slug, reg=0 without government, m speaker ranking (tile ID, e.g. meiste-woerter),
 // id person ID. Missing = default; unknown values fall back to the default or the latest period.
 // Query instead of hash so a server or edge function could later read the state (link previews).
@@ -159,6 +166,7 @@ function readUrl() {
   const key = type ? fromUrlKey(type, q.get(PERIOD_PATH[type])) : null;
   const list = D.periods[state.periodType];
   state.periodKey = list.some((p) => p.key === key) ? key : list[list.length - 1].key;
+  if (state.periodType === "year" || state.periodType === "parl_year") yearType = state.periodType;
   const f = q.get("f");
   state.faction = f ? D.factions.findIndex((_, i) => facSlug(i) === f) : -1;
   state.includeGov = q.get("reg") !== "0";
@@ -169,11 +177,12 @@ function readUrl() {
 // URL (query string) of the current state, optionally with overrides (e.g. { mdb: id } for a profile link)
 function urlFor(over = {}) {
   const st = { ...state, ...over };
-  const q = new URLSearchParams({ [PERIOD_PATH[st.periodType]]: urlKey(st.periodType, st.periodKey) });
+  const q = new URLSearchParams(st.periodType === "all" ? {} : { [PERIOD_PATH[st.periodType]]: urlKey(st.periodType, st.periodKey) });
   if (st.faction >= 0) q.set("f", facSlug(st.faction));
   if (!st.includeGov) q.set("reg", 0);
   if (st.metric !== "reden") q.set("m", SPEAKER_SLUG[st.metric]);
   if (st.mdb != null) q.set("id", st.mdb);
+  if (st.periodType === "all") return `?gesamt${String(q) ? `&${q}` : ""}`;   // ?gesamt&f=spd
   return `?${q}`;
 }
 
@@ -204,20 +213,7 @@ function countView() {
 }
 
 function bindEvents() {
-  $("#period-type").addEventListener("click", (e) => {
-    const b = e.target.closest("button[data-type]");
-    if (!b) return;
-    state.periodType = b.dataset.type;
-    const list = D.periods[state.periodType];
-    state.periodKey = list[list.length - 1].key;
-    render();
-  });
-  $("#period-key").addEventListener("change", (e) => { state.periodKey = e.target.value; render(); });
-  // another year of sitting weeks: its latest week
-  $("#period-year").addEventListener("change", (e) => {
-    state.periodKey = D.periods.week.filter((p) => p.key.startsWith(e.target.value)).at(-1).key;
-    render();
-  });
+  bindPeriodEvents();
   $("#faction").addEventListener("change", (e) => { state.faction = parseInt(e.target.value, 10); render(); });
   $("#include-gov").addEventListener("change", (e) => { state.includeGov = e.target.checked; render(); });
   $("#speaker-metrics").addEventListener("click", (e) => {
@@ -270,8 +266,8 @@ function bindEvents() {
 // All tiles of the current selection: highlight/plenum/faction cards plus one
 // tile per speaker metric and per faction metric.
 function allTiles() {
-  if (isWeek()) {
-    return [weekTile(), ...WEEK_TILES.plenum.map(plenumTile), ...WEEK_TILES.speakers.map((id) => speakerTile(id)),
+  if (isCompact()) {
+    return [weekTile(), ...(isDay() ? ["spaeteste-sitzung"] : WEEK_TILES.plenum).map(plenumTile), ...WEEK_TILES.speakers.map((id) => speakerTile(id)),
       ...WEEK_TILES.factions.map(factionTile)].filter(Boolean);
   }
   return [...PLENUM_KINDS.map(plenumTile), ...METRICS.map((m) => speakerTile(m.id)), ...FACTION_KINDS.map(factionTile)]
@@ -298,18 +294,16 @@ async function renderGallery() {
 function render() {
   A = aggregate(D, state);
   writeUrl();
-  document.querySelectorAll("#period-type button").forEach((b) =>
-    b.setAttribute("aria-checked", String(b.dataset.type === state.periodType)));
-  renderPeriodSelect();
+  renderPeriodControls();
   $("#faction").value = String(state.faction);
   $("#include-gov").checked = state.includeGov;
   const note = $("#period-note");
   note.hidden = !A.period.note;
   note.textContent = A.period.note ?? "";
   tileRegistry = {};
-  document.body.classList.toggle("view-week", isWeek());
-  $("#week").hidden = !isWeek();
-  if (isWeek()) renderWeek();
+  document.body.classList.toggle("view-compact", isCompact());
+  $("#week").hidden = !isCompact();
+  if (isCompact()) renderWeek();
   renderHighlights();
   renderSpeakers();
   renderPlenum();
@@ -322,20 +316,169 @@ function render() {
   if (state.mdb != null) renderProfile();
 }
 
-// period select, newest first; sitting weeks are picked in two steps: year, then week of that year
-function renderPeriodSelect() {
-  const list = [...D.periods[state.periodType]].reverse();
-  const opt = (value, text, sel) => `<option value="${esc(value)}"${sel ? " selected" : ""}>${esc(text)}</option>`;
-  const yearSel = $("#period-year");
-  yearSel.hidden = !isWeek();
-  if (isWeek()) {
-    const year = state.periodKey.slice(0, 4);
-    const years = [...new Set(list.map((p) => p.key.slice(0, 4)))];
-    yearSel.innerHTML = years.map((y) => opt(y, y, y === year)).join("");
-    $("#period-key").innerHTML = list.filter((p) => p.key.startsWith(year)).map((p) => opt(p.key, weekOption(p), p.key === state.periodKey)).join("");
+// --- period controls: zoom level (segment) + point in time (‹ label ›, picker) ---------------------
+// Like a calendar app: the level and the point are separate; switching the level keeps the point
+// (KW 50/2023 -> "Jahr" gives 2023), ‹ › step to the previous/next period with sessions.
+const level = (type) => (type === "parl_year" ? "year" : type);
+const MONTHS = ["Januar", "Februar", "März", "April", "Mai", "Juni", "Juli", "August", "September", "Oktober", "November", "Dezember"];
+const MON = ["Jan", "Feb", "Mär", "Apr", "Mai", "Jun", "Jul", "Aug", "Sep", "Okt", "Nov", "Dez"];
+const DOW = ["Mo", "Di", "Mi", "Do", "Fr", "Sa", "So"];
+// label next to the arrows; the level is shown by the segment
+function stepLabel(p) {
+  if (p.type === "week") return weekLabel(p);
+  if (p.type === "day") return `${weekday(p.key)}, ${p.short}`;
+  if (p.type === "all") return p.short;
+  return p.label;   // "21. Wahlperiode", "Kalenderjahr 2026", "Parlamentsjahr 2025/26"
+}
+const periodList = () => D.periods[state.periodType];
+const periodIdx = () => periodList().findIndex((p) => p.key === state.periodKey);
+
+// the period of a type that contains the date, else the last one before it (else the first)
+function periodAt(type, date) {
+  const list = D.periods[type];
+  return list.find((p) => p.first <= date && date <= p.last) ?? list.filter((p) => p.first <= date).at(-1) ?? list[0];
+}
+function setPeriod(type, key) {
+  state.periodType = type;
+  state.periodKey = key;
+  if (type === "year" || type === "parl_year") yearType = type;
+  closePicker();
+  render();
+}
+function switchLevel(lvl) {
+  const type = lvl === "year" ? yearType : lvl;
+  if (type === state.periodType) return;
+  setPeriod(type, periodAt(type, A.period.last).key);
+}
+
+function bindPeriodEvents() {
+  $("#period-type").addEventListener("click", (e) => {
+    const b = e.target.closest("button[data-type]");
+    if (b) switchLevel(b.dataset.type);
+  });
+  const step = (d) => { const p = periodList()[periodIdx() + d]; if (p) setPeriod(state.periodType, p.key); };
+  $("#period-prev").addEventListener("click", () => step(-1));
+  $("#period-next").addEventListener("click", () => step(1));
+  $("#period-latest").addEventListener("click", () => setPeriod(state.periodType, periodList().at(-1).key));
+  $("#period-open").addEventListener("click", () => ($("#period-picker").hidden ? openPicker() : closePicker()));
+  $("#period-picker").addEventListener("click", (e) => {
+    const nav = e.target.closest("[data-month]");
+    if (nav) { pickerMonth = nav.dataset.month; renderPicker(); return; }
+    const b = e.target.closest("button[data-key]");
+    if (b) setPeriod(b.dataset.ptype, b.dataset.key);
+  });
+  $("#period-picker").addEventListener("change", (e) => {
+    if (e.target.id === "picker-year") {   // days: jump to the last month with sessions in that year
+      pickerMonth = D.periods.day.filter((p) => p.key.startsWith(e.target.value)).at(-1).key.slice(0, 7);
+      renderPicker();
+    }
+  });
+  document.addEventListener("click", (e) => {
+    // composedPath: the month buttons are re-rendered by their own click, e.target is detached then
+    if (!$("#period-picker").hidden && !e.composedPath().includes($(".fg-period"))) closePicker();
+  });
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape" && !$("#period-picker").hidden) { closePicker(); $("#period-open").focus(); }
+  });
+}
+
+function renderPeriodControls() {
+  const lvl = level(state.periodType);
+  document.querySelectorAll("#period-type button").forEach((b) => b.setAttribute("aria-checked", String(b.dataset.type === lvl)));
+  const list = periodList(), i = periodIdx(), single = list.length < 2;
+  $("#period-current").textContent = stepLabel(A.period);
+  $("#period-prev").disabled = i <= 0;
+  $("#period-next").disabled = i >= list.length - 1;
+  $("#period-prev").title = i > 0 ? stepLabel(list[i - 1]) : "";
+  $("#period-next").title = i < list.length - 1 ? stepLabel(list[i + 1]) : "";
+  $(".stepper").classList.toggle("single", single);
+  $("#period-open").disabled = single;
+  $("#period-latest").hidden = i === list.length - 1;
+  if (!$("#period-picker").hidden) renderPicker();
+}
+
+let pickerMonth = null;   // "2026-12": month shown in the day picker
+function openPicker() {
+  pickerMonth = A.period.last.slice(0, 7);
+  $("#period-picker").hidden = false;
+  $("#period-open").setAttribute("aria-expanded", "true");
+  renderPicker();
+  ($("#period-picker [aria-current=true]") ?? $("#period-picker button"))?.focus({ preventScroll: true });
+  $("#period-picker [aria-current=true]")?.scrollIntoView({ block: "nearest" });
+}
+function closePicker() {
+  $("#period-picker").hidden = true;
+  $("#period-open").setAttribute("aria-expanded", "false");
+}
+
+const pickBtn = (p, text, extra = "") => `<button type="button" data-ptype="${p.type}" data-key="${esc(p.key)}"`
+  + `${p.type === state.periodType && p.key === state.periodKey ? ' aria-current="true"' : ""} ${extra}>${text}</button>`;
+
+function renderPicker() {
+  const el = $("#period-picker");
+  const t = state.periodType;
+  if (t === "week") el.innerHTML = weekPicker();
+  else if (t === "day") el.innerHTML = dayPicker();
+  else if (t === "year" || t === "parl_year") {
+    const col = (type, head) => `<div class="pick-col"><h4>${head}</h4>${[...D.periods[type]].reverse().map((p) => pickBtn(p, esc(p.key))).join("")}</div>`;
+    el.innerHTML = `<div class="pick-cols">${col("year", "Kalenderjahr")}${col("parl_year", "Parlamentsjahr")}</div>`
+      + `<p class="pick-hint">Das Parlamentsjahr reicht von einer Sommerpause zur nächsten: Sitzungen ab August zählen zum neuen Parlamentsjahr.</p>`;
   } else {
-    $("#period-key").innerHTML = list.map((p) => opt(p.key, p.short, p.key === state.periodKey)).join("");
+    el.innerHTML = `<div class="pick-col">${[...periodList()].reverse().map((p) => pickBtn(p, esc(p.label))).join("")}</div>`;
   }
+}
+
+// sitting weeks as a calendar: one block per year (newest first), per month its calendar weeks;
+// a filled cell is a sitting week, darker = more hours in the plenum
+function weekPicker() {
+  const T = periodTotals(D, "week");
+  const byKey = new Map(D.periods.week.map((p) => [p.key, p]));
+  const max = Math.max(...D.periods.week.map((p) => T[p.key].minutes), 1);
+  const years = [...new Set(D.periods.week.map((p) => p.key.slice(0, 4)))].reverse();
+  const html = years.map((y) => {
+    const months = Array.from({ length: 12 }, () => []);
+    // every Thursday of the year: its ISO week belongs to this year and to the Thursday's month
+    const d = new Date(Date.UTC(+y, 0, 1));
+    d.setUTCDate(1 + ((4 - d.getUTCDay() + 7) % 7));
+    for (; d.getUTCFullYear() === +y; d.setUTCDate(d.getUTCDate() + 7)) {
+      const week = 1 + Math.floor((d - Date.UTC(+y, 0, 1)) / 864e5 / 7);
+      months[d.getUTCMonth()].push(`${y}-${String(week).padStart(2, "0")}`);
+    }
+    const cells = months.map((keys, m) => `<div class="pick-month"><span>${MON[m]}</span><div class="pick-weeks">${keys.map((k) => {
+      const p = byKey.get(k);
+      if (!p) return `<i></i>`;
+      const lvl = Math.min(4, 1 + Math.floor((T[k].minutes / max) * 4));
+      return pickBtn(p, "", `class="lv${lvl}" title="${esc(weekLabel(p))}" aria-label="${esc(weekLabel(p))}"`);
+    }).join("")}</div></div>`).join("");
+    return `<div class="pick-year"><h4>${y}</h4><div class="pick-months">${cells}</div></div>`;
+  }).join("");
+  return `<p class="pick-hint">Ein Kästchen je Kalenderwoche; gefüllt = Sitzungswoche, dunkler = mehr Stunden im Plenum.</p>
+    <div class="pick-scroll">${html}</div>`;
+}
+
+// sitting days: month calendar, ‹ › between months with sessions
+function dayPicker() {
+  const days = D.periods.day;
+  const months = [...new Set(days.map((p) => p.key.slice(0, 7)))];
+  let mi = months.indexOf(pickerMonth);
+  if (mi < 0) { mi = months.length - 1; pickerMonth = months[mi]; }
+  const [y, m] = pickerMonth.split("-").map(Number);
+  const byKey = new Map(days.map((p) => [p.key, p]));
+  const first = new Date(Date.UTC(y, m - 1, 1));
+  const lead = (first.getUTCDay() + 6) % 7, len = new Date(Date.UTC(y, m, 0)).getUTCDate();
+  const cells = [...Array(lead).fill(`<i></i>`)];
+  for (let dd = 1; dd <= len; dd++) {
+    const key = `${pickerMonth}-${String(dd).padStart(2, "0")}`;
+    const p = byKey.get(key);
+    cells.push(p ? pickBtn(p, String(dd), `aria-label="${esc(stepLabel(p))}"`) : `<span>${dd}</span>`);
+  }
+  const years = [...new Set(months.map((k) => k.slice(0, 4)))].reverse();
+  const nav = (k, sym, label) => (k ? `<button type="button" class="pick-nav" data-month="${k}" aria-label="${label}">${sym}</button>` : `<span class="pick-nav"></span>`);
+  return `<div class="pick-head">${nav(months[mi - 1], "‹", "Früherer Monat mit Sitzungen")}
+      <strong>${MONTHS[m - 1]}</strong>
+      <select id="picker-year" aria-label="Jahr">${years.map((yy) => `<option${+yy === y ? " selected" : ""}>${yy}</option>`).join("")}</select>
+      ${nav(months[mi + 1], "›", "Späterer Monat mit Sitzungen")}</div>
+    <div class="pick-days">${DOW.map((x) => `<b>${x}</b>`).join("")}${cells.join("")}</div>`;
 }
 
 let tileRegistry = {};
@@ -360,7 +503,7 @@ function renderHighlights() {
       sub: `${personLabel(S.longest.p)}, ${fmtDate(S.longest.date)}` }),
     top && card(speakerTile("reden"), { k: kick, h: "Meiste Reden", big: n(top.value), unit: "Reden", sub: personLabel(top.p) }),
     clap && card(speakerTile("applause"), { k: kick, h: "Meister Beifall", big: n(clap.value), unit: "Beifallsvermerke", sub: personLabel(clap.p) }),
-    T && card(plenumTile("laengster-sitzungstag"), { k: kick, h: "Längster Sitzungstag", big: fmtHM(T.minutes), unit: "Stunden",
+    T && !isDay() && card(plenumTile("laengster-sitzungstag"), { k: kick, h: "Längster Sitzungstag", big: fmtHM(T.minutes), unit: "Stunden",
       sub: `${fmtDate(T.date)} · ${n(T.reden)} Reden` }),
   ].filter(Boolean).join("");
 }
@@ -409,7 +552,7 @@ function renderSpeakers() {
   document.querySelectorAll("#speaker-metrics button").forEach((b) =>
     b.setAttribute("aria-selected", String(b.dataset.metric === m.id)));
   $("#speaker-desc").textContent = m.desc;
-  const items = metricItems(m).slice(0, isWeek() ? 5 : 10);
+  const items = metricItems(m).slice(0, isCompact() ? 5 : 10);
   if (!items.length) { $("#speaker-ranking").innerHTML = `<li class="empty">Keine Daten für diese Auswahl.</li>`; return; }
   const max = Math.max(...items.map((x) => x.value));
   $("#speaker-ranking").innerHTML = items.map((it, i) => {
@@ -461,7 +604,7 @@ function speakerTile(metricId = state.metric) {
 // compared with the average week of the legislative period (median, data.js typicalWeek);
 // with a faction filter the figures (except the sitting time) are the faction's
 const WEEK_CARDS = [
-  { id: "minutes", h: () => (state.faction >= 0 ? "Sitzungszeit (ganzes Plenum)" : "Sitzungszeit"), unit: "Stunden", fmt: (v) => n(v / 60) },
+  { id: "minutes", h: () => (state.faction >= 0 ? "Sitzungszeit (ganzes Plenum)" : "Sitzungszeit"), unit: "Stunden", fmt: (v) => (isDay() ? fmtHM(Math.round(v)) : n(v / 60)) },
   { id: "reden", h: () => (state.faction >= 0 ? "Reden der Fraktion" : "Reden"), unit: "Reden", fmt: n },
   { id: "words", h: () => (state.faction >= 0 ? "Gesprochene Wörter der Fraktion" : "Gesprochene Wörter"), unit: "Wörter", fmt: n },
   { id: "calls", h: () => (state.faction >= 0 ? "Zwischenrufe aus der Fraktion" : "Zwischenrufe während Reden"), unit: "Rufe", fmt: n },
@@ -471,18 +614,20 @@ const WEEK_CARDS = [
 const WEEKDAY = ["So", "Mo", "Di", "Mi", "Do", "Fr", "Sa"];
 const weekday = (iso) => WEEKDAY[new Date(`${iso}T12:00:00Z`).getUTCDay()];
 const lpLabel = (lp) => D.meta.lps[lp]?.label ?? `${lp}. Wahlperiode`;
-// option text in the week select: "KW 48 · 24.–27.11." (the year is chosen next to it)
-const weekOption = (p) => `KW ${Number(p.key.slice(5))} · ${p.short.replace(/\d{4}$/, "")}`;
+// "KW 48 · 24.–27.11.2026"
+const weekLabel = (p) => `KW ${Number(p.key.slice(5))} · ${p.short}`;
+// "eine durchschnittliche Sitzungswoche" | "ein durchschnittlicher Sitzungstag"
+const avgUnit = () => (isDay() ? "einem durchschnittlichen Sitzungstag" : "einer durchschnittlichen Sitzungswoche");
 
 // totals of the week and the average week; an incomplete week is not compared (the missing days
 // would look like a quiet week). filtered: with the dashboard's faction/government filter
 function weekData({ filtered = true } = {}) {
   const f = filtered ? { faction: state.faction, includeGov: state.includeGov } : {};
-  const T = weekTotals(D, f)[A.period.key];
-  const typ = A.period.running ? { n: 0 } : typicalWeek(D, A.period.lp, f);
-  const all = weekTotals(D)[A.period.key];
-  const list = D.periods.week, i = list.findIndex((p) => p.key === A.period.key);
-  return { T: { ...T, minutes: all.minutes }, typ: { ...typ, minutes: typicalWeek(D, A.period.lp).minutes }, prev: list[i - 1], next: list[i + 1] };
+  const type = A.period.type;
+  const T = periodTotals(D, type, f)[A.period.key];
+  const typ = A.period.running ? { n: 0 } : typicalPeriod(D, type, A.period.lp, f);
+  const all = periodTotals(D, type)[A.period.key];
+  return { T: { ...T, minutes: all.minutes }, typ: { ...typ, minutes: typicalPeriod(D, type, A.period.lp).minutes } };
 }
 
 // "▲ 27 % über dem Durchschnitt (Ø 27)" (HTML)
@@ -495,11 +640,13 @@ function vsAverage(v, avg, fmt) {
 }
 
 function renderWeek() {
-  const { T, typ, prev, next } = weekData();
+  const { T, typ } = weekData();
   $("#share-week").innerHTML = SHARE_ICON;
+  $("#h-week").textContent = isDay() ? "Der Tag im Überblick" : "Die Woche im Überblick";
+  $("#week-days-title").textContent = isDay() ? "Der Sitzungstag" : "Die Sitzungstage";
   $("#week-desc").textContent = A.period.running
     ? "Der Vergleich mit einer durchschnittlichen Sitzungswoche folgt, sobald alle Protokolle dieser Woche veröffentlicht sind."
-    : typ.n ? `Verglichen mit einer durchschnittlichen Sitzungswoche der ${lpLabel(A.period.lp)}.` : "";
+    : typ.n ? `Verglichen mit ${avgUnit()} der ${lpLabel(A.period.lp)}.` : "";
   const kick = periodLabel();
   $("#week-cards").innerHTML = WEEK_CARDS.map((c) => {
     const avg = typ.n ? typ[c.id] : null;
@@ -530,9 +677,8 @@ function renderWeek() {
       <div class="day-meta">${x.start != null ? `${esc(x.from)}–${esc(x.to)} Uhr · ` : ""}${n(x.reden)} Reden</div>
     </div>`).join("") + `<div class="day-row day-axis"><div></div><div class="day-ticks">${ticks}</div><div></div></div>`;
 
-  const link = (p, label, rel) => (p ? `<a rel="${rel}" href="${urlFor({ periodKey: p.key, mdb: null })}">${label}</a>` : `<span></span>`);
-  $("#week-nav").innerHTML = `${link(prev, `← ${esc(prev?.short ?? "")}`, "prev")}${link(next, `${esc(next?.short ?? "")} →`, "next")}`;
-  tileRegistry["die-woche"] = weekTile();
+  const t = weekTile();
+  tileRegistry[t.id] = t;
 }
 
 // the week tile always shows the whole Bundestag
@@ -540,12 +686,16 @@ function weekTile() {
   const { T, typ } = weekData({ filtered: false });
   const avg = (k) => (typ.n ? ` (Ø ${n(k === "minutes" ? typ[k] / 60 : typ[k])})` : "");
   const rows = [["Reden", "reden"], ["Zwischenrufe", "calls"], ["Zwischenfragen", "zwischenfragen"], ["Beifallsvermerke", "applause"]];
-  const average = typ.n ? `; eine durchschnittliche Sitzungswoche der ${lpLabel(A.period.lp)} dauert ${n(typ.minutes / 60)} Stunden` : "";
+  const day = isDay();
+  const hours = (m) => (day ? fmtHM(Math.round(m)) : n(m / 60));
+  const average = typ.n ? `; ${day ? "ein durchschnittlicher Sitzungstag" : "eine durchschnittliche Sitzungswoche"} der ${lpLabel(A.period.lp)} dauert ${hours(typ.minutes)} Stunden` : "";
   return finish({
-    id: "die-woche", scope: "week", title: "Die Woche im Bundestag",
-    headline: `In der Sitzungswoche ${A.period.short} tagte der Bundestag`, big: n(T.minutes / 60), unit: "Stunden",
-    capSep: "", sub: `an ${T.days > 1 ? `${n(T.days)} Sitzungstagen` : "einem Sitzungstag"}${average}${A.period.running ? "; noch nicht alle Protokolle veröffentlicht" : ""}`,
-    listHead: typ.n ? "Balken: diese Woche · Strich: Durchschnitt (Ø)" : undefined, numbered: false,
+    id: day ? "der-tag" : "die-woche", scope: "week", title: day ? "Der Tag im Bundestag" : "Die Woche im Bundestag",
+    headline: day ? `Am ${A.period.short} tagte der Bundestag` : `In der Sitzungswoche ${A.period.short} tagte der Bundestag`,
+    big: hours(T.minutes), unit: "Stunden", capSep: "",
+    sub: (day ? (typ.n ? average.slice(2) : "") : `an ${T.days > 1 ? `${n(T.days)} Sitzungstagen` : "einem Sitzungstag"}${average}`)
+      + (A.period.running ? "; noch nicht alle Protokolle veröffentlicht" : ""),
+    listHead: typ.n ? `Balken: ${day ? "dieser Tag" : "diese Woche"} · Strich: Durchschnitt (Ø)` : undefined, numbered: false,
     // bars: the week relative to the average week, scale up to twice the average (none while incomplete)
     maxVal: 2, list: typ.n ? rows.map(([label, k]) => ({ label, value: `${n(T[k])}${avg(k)}`, raw: T[k] / typ[k], mark: 1 })) : undefined,
   });
@@ -878,6 +1028,7 @@ function tilePath(tile, st = state) {
   if (tile.scope === "person") {
     return st.periodType === "lp" && personPageLp(tile.person) === st.periodKey ? `abgeordnete/${tile.mdb}/` : null;
   }
+  if (st.periodType === "day") return null;   // sitting days: dashboard only, no static pages
   if (!st.includeGov || (st.faction >= 0 && (tile.scope !== "speakers" || st.periodType === "week"))) return null;
   return `${periodPath(st.periodType, st.periodKey)}${tile.id}/${st.faction >= 0 ? `${facSlug(st.faction)}/` : ""}`;
 }
@@ -941,7 +1092,7 @@ function drawTile() {
 // --- tile check: ?export=check renders every tile of every period (all factions) and every MdB tile
 // in all formats and lists what is incomplete; used by tests/e2e/test_tiles.py
 const PERIOD_WORDS = { year: /\b(19|20)\d\d\b/, lp: /\d+\. Wahlperiode/, parl_year: /Parlamentsjahr \d{4}\/\d\d/,
-  week: /Sitzungswoche \d\d\./ };
+  week: /Sitzungswoche \d\d\./, day: /\b[Aa]m \d\d\.\d\d\.\d{4}/, all: /von 20\d\d bis 20\d\d/ };
 function checkTile(tile, where) {
   const issues = [];
   const text = [tile.headline, tile.who, tile.big, tile.unit, tile.sub, tile.foot, tile.caption,
@@ -962,7 +1113,9 @@ function runCheck() {
   for (const [type, list] of Object.entries(D.periods)) {
     for (const p of list) {
       const latestLp = D.periods.lp.at(-1).key;
-      const facs = type !== "week" || p.lp === latestLp ? [-1, ...D.factions.keys()] : [-1];
+      // weeks: factions only in the latest legislative period; days: only there, without factions
+      if (type === "day" && p.lp !== latestLp) continue;
+      const facs = type === "day" || (type === "week" && p.lp !== latestLp) ? [-1] : [-1, ...D.factions.keys()];
       for (const f of facs) {
         Object.assign(state, { periodType: type, periodKey: p.key, faction: f, includeGov: true, metric: "reden", mdb: null });
         A = aggregate(D, state);
@@ -1005,7 +1158,8 @@ async function runExport(mode) {
   if (mode === "check") {
     Object.assign(out, runCheck());
   } else if (mode === "index") {
-    out.periods = Object.entries(D.periods).flatMap(([type, list]) => list.map((p) => ({
+    // sitting days have no static pages
+    out.periods = Object.entries(D.periods).filter(([type]) => type !== "day").flatMap(([type, list]) => list.map((p) => ({
       type, key: p.key, label: p.label, short: p.short, path: periodPath(type, p.key), note: p.note, first: p.first, last: p.last, lp: p.lp })));
     out.factions = D.factions.map((name, i) => ({ name, slug: facSlug(i) }));
     out.meta = { generated: D.meta.generated, coverage: D.meta.coverage, sources: D.meta.sources };
