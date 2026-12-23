@@ -86,6 +86,44 @@ section { margin: 64px 0; }
 .hero .brand h1.wordmark { grid-row: 1; font: 760 clamp(2.7rem, 9vw, 5.4rem)/0.86 "ParlStats Serif", Georgia, serif; letter-spacing: -0.012em; }
 .brand .claim { grid-column: 2; margin: 10px 0 0; font: 500 clamp(0.95rem, 1.7vw, 1.2rem)/1.3 "Inter", sans-serif; opacity: 0.85; }
 .lede { max-width: 640px; font-size: 1.1rem; opacity: 0.85; margin: 16px 0 0; }
+/* seasonal "Störer" for the holiday quiz (web/quiz/): a gold-rimmed red starburst with a Santa hat,
+   top right in the masthead; remove after the holidays (intern/quiz.md) */
+.hero .wrap { position: relative; }
+.quiz-badge { position: absolute; right: 40px; top: 6px; width: 150px; height: 150px; display: grid; place-items: center;
+  color: #ffffff; text-decoration: none; transform: rotate(9deg); transition: transform 0.2s ease; filter: drop-shadow(0 6px 14px #00000055); }
+.quiz-badge:hover, .quiz-badge:focus-visible { transform: rotate(0deg) scale(1.06); }
+.quiz-badge:focus-visible { outline: 3px solid #e9b949; outline-offset: 6px; border-radius: 50%; }
+.qb-star { position: absolute; inset: 0; width: 100%; height: 100%; }
+.qb-star path { fill: #e9b949; }
+.qb-star circle { fill: #c62832; stroke: #ffffff; stroke-width: 1.2; stroke-dasharray: 2.5 2.5; }
+.qb-hat { position: absolute; left: -26px; top: -40px; width: 92px; transform: rotate(-24deg); transform-origin: 70% 80%; }
+.qb-hat .hat { fill: #c62832; stroke: #8f1b23; stroke-width: 1.5; }
+.qb-hat .fur { fill: #ffffff; }
+.qb-text { position: relative; display: flex; flex-direction: column; align-items: center; text-align: center; line-height: 1.05; padding-top: 8px; }
+.qb-new { font: 800 0.78rem/1 "Inter", sans-serif; letter-spacing: 0.14em; text-transform: uppercase; color: #ffe6a3; }
+.qb-main { font: 760 1.28rem/1.02 "ParlStats Serif", Georgia, serif; margin: 4px 0 5px; hyphens: manual; max-width: 6.2em; }
+.qb-sub { font: 600 0.72rem/1.2 "Inter", sans-serif; opacity: 0.92; }
+@media (prefers-reduced-motion: no-preference) {
+  .quiz-badge { animation: qb-swing 4s ease-in-out infinite; }
+  .quiz-badge:hover, .quiz-badge:focus-visible { animation: none; }
+}
+.hero .lede { max-width: min(640px, calc(100% - 200px)); }   /* room for the badge */
+@keyframes qb-swing { 0%, 100% { transform: rotate(9deg); } 50% { transform: rotate(3deg); } }
+@media (max-width: 720px) {
+  .quiz-badge { width: 100px; height: 100px; right: 8px; top: -34px; }
+  .qb-hat { width: 58px; left: -16px; top: -24px; }
+  .qb-text { padding-top: 4px; }
+  .qb-new { font-size: 0.58rem; }
+  .qb-main { font-size: 0.95rem; margin-bottom: 0; }
+  .qb-sub { display: none; }
+  .hero .lede { max-width: 640px; }   /* the badge sits next to the wordmark here */
+}
+@media (max-width: 380px) {
+  .quiz-badge { width: 84px; height: 84px; right: 4px; }
+  .qb-hat { width: 48px; left: -12px; top: -20px; }
+  .qb-new { font-size: 0.52rem; }
+  .qb-main { font-size: 0.8rem; }
+}
 
 /* filters: a full-width row; the period note sits above the bar's bottom rule */
 .filters { position: sticky; top: 0; z-index: 10; background: color-mix(in srgb, var(--bg) 92%, transparent); backdrop-filter: blur(10px); border-bottom: 1px solid var(--border); }

@@ -37,8 +37,20 @@ export async function copy(text) {
     await navigator.clipboard.writeText(text);
     return "copied";
   } catch {
-    return "failed";
+    // navigator.clipboard needs https (missing on a LAN preview over http): the old way still works there
+    return legacyCopy(text) ? "copied" : "failed";
   }
+}
+
+function legacyCopy(text) {
+  const ta = Object.assign(document.createElement("textarea"), { value: text, readOnly: true });
+  ta.style.cssText = "position:fixed;top:0;left:0;opacity:0";
+  document.body.append(ta);
+  ta.select();
+  let ok = false;
+  try { ok = document.execCommand("copy"); } catch { /* not supported */ }
+  ta.remove();
+  return ok;
 }
 
 // project mailbox for feedback and error reports (also in impressum.html)

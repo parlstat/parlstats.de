@@ -10,6 +10,7 @@ so every tile gets a static page with its own preview image:
   /jahr/2026/meiste-reden/spd/     speaker ranking within one faction
   /abgeordnete/<id>/               person tile, latest legislative period with activity
   /kacheln/                        list of all periods
+  /quiz/                           holiday estimation quiz (static, from web/quiz/)
 
 The tiles are rendered by the dashboard itself (web/js/app.js, ?export=…) in headless
 Chromium, so pages and the share dialog always show the same picture. Paths come from the
@@ -370,7 +371,7 @@ def main() -> None:
     with ProcessPoolExecutor(os.cpu_count()) as pool:
         list(pool.map(write_png_job, pngs, chunksize=16))
 
-    urls = [f"{SITE}/", f"{SITE}/kacheln/"]
+    urls = [f"{SITE}/", f"{SITE}/kacheln/", f"{SITE}/quiz/"]   # quiz/ comes from web/ as it is
     tiles = [x for x in entries if x["scope"] != "person"]
     for p in periods:
         here = [x for x in tiles if x["period"]["path"] == p["path"]]

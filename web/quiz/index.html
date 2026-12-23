@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Das ParlStats-Weihnachtsquiz – Schätzfragen zum Bundestag</title>
+  <meta name="description" content="Sieben Schätzfragen zum Jahr im Bundestag: Sitzungstage, Zwischenrufe, die längste Rede. Berechnet aus den Plenarprotokollen, ohne Anmeldung und ohne gespeicherte Daten.">
+  <link rel="canonical" href="https://parlstats.de/quiz/">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="ParlStats">
+  <meta property="og:locale" content="de_DE">
+  <meta property="og:title" content="Das ParlStats-Weihnachtsquiz">
+  <meta property="og:description" content="Sieben Schätzfragen zum Jahr im Bundestag. Wie nah kommen Sie an die echten Zahlen?">
+  <meta property="og:url" content="https://parlstats.de/quiz/">
+  <meta property="og:image" content="https://parlstats.de/og.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/fonts/fonts.css">
+  <link rel="stylesheet" href="/css/style.css">
+  <link rel="stylesheet" href="/css/quiz.css">
+  <script data-goatcounter="https://parlstats.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</head>
+<body class="quiz-page">
+  <!-- Holiday estimation quiz (web/js/quiz.js, questions in web/js/quiz-questions.js).
+       Stores nothing: no cookies, no browser storage, no server; the score lives in this tab
+       and, when shared, only in the link (#jhyn, a letter code after the #). See intern/quiz.md. -->
+  <div class="snow" aria-hidden="true"></div>
+
+  <header class="quiz-hero">
+    <div class="wrap">
+      <a class="home-link" href="/"><img src="/brand/parlstats-logo-negativ.svg" alt="ParlStats – zur Startseite" width="200"></a>
+      <p class="quiz-kick">✦ Feiertagsausgabe ✦</p>
+      <h1>Das ParlStats-Weihnachtsquiz</h1>
+      <p class="quiz-lede" id="quiz-lede">Sieben Schätzfragen zum Jahr im Bundestag.</p>
+    </div>
+    <svg class="garland" viewBox="0 0 1200 60" preserveAspectRatio="none" aria-hidden="true">
+      <path d="M0 6 Q100 52 200 6 Q300 52 400 6 Q500 52 600 6 Q700 52 800 6 Q900 52 1000 6 Q1100 52 1200 6" fill="none" stroke="#2f6b46" stroke-width="7" stroke-linecap="round"/>
+      <path d="M0 6 Q100 52 200 6 Q300 52 400 6 Q500 52 600 6 Q700 52 800 6 Q900 52 1000 6 Q1100 52 1200 6" fill="none" stroke="#1f4d33" stroke-width="2" stroke-dasharray="2 9"/>
+      <g class="bulbs">
+        <circle cx="50" cy="22" r="5"/><circle cx="100" cy="35" r="6"/><circle cx="150" cy="22" r="5"/><circle cx="250" cy="22" r="5"/><circle cx="300" cy="35" r="6"/><circle cx="350" cy="22" r="5"/>
+        <circle cx="450" cy="22" r="5"/><circle cx="500" cy="35" r="6"/><circle cx="550" cy="22" r="5"/><circle cx="650" cy="22" r="5"/><circle cx="700" cy="35" r="6"/><circle cx="750" cy="22" r="5"/>
+        <circle cx="850" cy="22" r="5"/><circle cx="900" cy="35" r="6"/><circle cx="950" cy="22" r="5"/><circle cx="1050" cy="22" r="5"/><circle cx="1100" cy="35" r="6"/><circle cx="1150" cy="22" r="5"/>
+      </g>
+    </svg>
+  </header>
+
+  <main class="wrap quiz-main">
+    <p class="quiz-loading" id="quiz-loading">Die Plätzchen sind gleich fertig … (Daten werden geladen)</p>
+
+    <section class="quiz-card" id="quiz-intro" hidden>
+      <p class="challenge" id="challenge" hidden></p>
+      <h2>Wie gut kennen Sie den Bundestag?</h2>
+      <p>Hinter sieben Türchen wartet je eine Zahl aus den Plenarprotokollen <span id="intro-year"></span>.
+        Schätzen Sie mit dem Regler oder tippen Sie die Zahl ein. Je näher Sie dran sind, desto mehr Punkte:
+        10 für einen Treffer, 0 ab dem Dreifachen oder einem Drittel.</p>
+      <p class="quiz-small">Das Quiz speichert nichts: kein Konto, keine Cookies, kein Browser-Speicher.
+        Ihr Ergebnis bleibt in diesem Fenster, bis Sie es selbst teilen.</p>
+      <p class="quiz-actions"><button type="button" class="qbtn primary" id="quiz-start">Erstes Türchen öffnen</button></p>
+    </section>
+
+    <section class="quiz-card" id="quiz-question" hidden aria-live="polite">
+      <ol class="baubles" id="baubles" aria-label="Fortschritt"></ol>
+      <p class="door" id="q-door"></p>
+      <h2 id="q-text"></h2>
+      <form id="q-form" class="guess" autocomplete="off">
+        <label class="guess-value"><span class="visually-hidden">Ihre Schätzung</span>
+          <input type="text" inputmode="decimal" id="q-input" aria-describedby="q-unit"><span id="q-unit"></span></label>
+        <input type="range" id="q-range" min="0" max="1000" step="1" aria-label="Schätzung mit dem Regler">
+        <div class="range-ends"><span id="q-min"></span><span id="q-max"></span></div>
+        <p class="quiz-actions"><button type="submit" class="qbtn primary" id="q-submit">Schätzung abgeben</button></p>
+      </form>
+      <div class="reveal" id="q-reveal" hidden>
+        <div class="reveal-row">
+          <div><span class="rl">Ihre Schätzung</span><span class="rv" id="r-guess"></span></div>
+          <div><span class="rl">Richtig</span><span class="rv gold" id="r-answer"></span></div>
+          <div><span class="rl">Punkte</span><span class="rv" id="r-points"></span></div>
+        </div>
+        <p class="fact" id="r-fact"></p>
+        <p class="quiz-actions"><button type="button" class="qbtn primary" id="q-next">Nächstes Türchen</button></p>
+      </div>
+    </section>
+
+    <section class="quiz-card" id="quiz-result" hidden>
+      <ol class="baubles" id="baubles-end" aria-hidden="true"></ol>
+      <p class="medal" id="res-icon" aria-hidden="true"></p>
+      <h2><span id="res-total"></span> von <span id="res-max"></span> Punkten</h2>
+      <p class="res-title" id="res-title"></p>
+      <p id="res-text"></p>
+      <p class="quiz-actions">
+        <button type="button" class="qbtn primary" id="res-share">Ergebnis teilen</button>
+        <button type="button" class="qbtn" id="res-again">Noch einmal</button>
+        <a class="qbtn" href="/">Zum Dashboard</a>
+      </p>
+      <p class="quiz-small" id="res-status" role="status"></p>
+      <label class="share-link"><span>Oder diesen Link kopieren und weitergeben:</span>
+        <input type="text" id="res-link" readonly></label>
+      <table class="res-table">
+        <thead><tr><th>Frage</th><th>Geschätzt</th><th>Richtig</th><th>Punkte</th></tr></thead>
+        <tbody id="res-rows"></tbody>
+      </table>
+    </section>
+  </main>
+
+  <footer class="site-foot">
+    <div class="wrap"><a href="/">ParlStats</a> · Frohe Feiertage! · Daten: Deutscher Bundestag, Plenarprotokolle · <a href="mailto:kontakt@parlstats.de">Feedback</a> · <a href="/impressum.html">Impressum</a> · <a href="/datenschutz.html">Datenschutz</a></div>
+  </footer>
+  <script type="module" src="/js/quiz.js"></script>
+</body>
+</html>

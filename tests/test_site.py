@@ -53,7 +53,7 @@ def test_expected_paths():
     for path in ("jahr/2026/", "jahr/2026/meiste-reden/", "jahr/2026/meiste-reden/spd/", "wp/21/sitzungstage/",
                  "pj/2025-26/lauteste-fraktion/", "abgeordnete/11003231/",
                  "woche/2026-48/", "woche/2026-48/die-woche/", "woche/2026-48/meiste-reden/", "woche/2021-02/",
-                 "gesamt/", "gesamt/laengste-rede/", "gesamt/meiste-reden/spd/"):
+                 "gesamt/", "gesamt/laengste-rede/", "gesamt/meiste-reden/spd/", "quiz/"):
         assert path in pages(), path
 
 
