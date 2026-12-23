@@ -64,6 +64,7 @@ make validate                        # GermaParl-Heuristik vs. V2-Annotation (LP
 ```bash
 make site       # dist/site: Seite zum Veröffentlichen, mit Kachel-/Zeitraum-/Abgeordnetenseiten (Vorschaubilder)
 make serve-site # dist/site unter http://localhost:8766
+make serve-lan  # beides (8765, 8766) für Handys im LAN; ohne Browser-Cache
 make test-site  # Prüfungen auf dist/site (Sitemap, Vorschau-Tags, tote Links)
 make demo       # dist/parlstats-demo.html: Einzeldatei zum Verschicken
 make fonts      # Schriften aus assets/fonts-src/ zuschneiden → web/fonts/

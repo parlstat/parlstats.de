@@ -5,7 +5,7 @@ GP_FROM ?= 19
 GP_TO ?= 20
 RSCRIPT = RENV_CONFIG_AUTOLOADER_ENABLED=FALSE Rscript
 
-.PHONY: all update fetch stammdaten xml merge checks importlog export site serve-site test-site germaparl extract build validate compare serve demo fonts brand test test-e2e
+.PHONY: all update fetch stammdaten xml merge checks importlog export site serve-site serve-lan test-site germaparl extract build validate compare serve demo fonts brand test test-e2e
 
 # Update path (pure Python, no CWB): new protocols -> web/data/stats.json
 all: update
@@ -52,14 +52,19 @@ validate:
 	python3 pipeline/91_compare_v2.py
 
 serve:
-	python3 -m http.server 8765 -d web
+	python3 tools/devserver.py 8765 web
 
 # publishable site: web/ + static tile/period/MdB pages with link previews (intern/veroeffentlichung.md)
 site:
 	python3 pipeline/07_build_site.py
 
 serve-site:
-	python3 -m http.server 8766 -d dist/site
+	python3 tools/devserver.py 8766 dist/site
+
+# dashboard (8765) and dist/site (8766) for phones in the local network
+serve-lan:
+	python3 tools/devserver.py 8765 web 0.0.0.0 & \
+	python3 tools/devserver.py 8766 dist/site 0.0.0.0; kill $$!
 
 demo:
 	python3 pipeline/04_build_demo.py
