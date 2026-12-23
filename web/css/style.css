@@ -101,7 +101,7 @@ section { margin: 64px 0; }
 .qb-hat .fur { fill: #ffffff; }
 .qb-text { position: relative; display: flex; flex-direction: column; align-items: center; text-align: center; line-height: 1.05; padding-top: 8px; }
 .qb-new { font: 800 0.78rem/1 "Inter", sans-serif; letter-spacing: 0.14em; text-transform: uppercase; color: #ffe6a3; }
-.qb-main { font: 760 1.28rem/1.02 "ParlStats Serif", Georgia, serif; margin: 4px 0 5px; hyphens: manual; max-width: 6.2em; }
+.qb-main { font: 760 1.5rem/1.02 "ParlStats Serif", Georgia, serif; margin: 4px 0 6px; white-space: nowrap; }
 .qb-sub { font: 600 0.72rem/1.2 "Inter", sans-serif; opacity: 0.92; }
 @media (prefers-reduced-motion: no-preference) {
   .quiz-badge { animation: qb-swing 4s ease-in-out infinite; }
@@ -114,7 +114,7 @@ section { margin: 64px 0; }
   .qb-hat { width: 58px; left: -16px; top: -24px; }
   .qb-text { padding-top: 4px; }
   .qb-new { font-size: 0.58rem; }
-  .qb-main { font-size: 0.95rem; margin-bottom: 0; }
+  .qb-main { font-size: 1.05rem; margin-bottom: 0; }
   .qb-sub { display: none; }
   .hero .lede { max-width: 640px; }   /* the badge sits next to the wordmark here */
 }
@@ -122,7 +122,7 @@ section { margin: 64px 0; }
   .quiz-badge { width: 84px; height: 84px; right: 4px; }
   .qb-hat { width: 48px; left: -12px; top: -20px; }
   .qb-new { font-size: 0.52rem; }
-  .qb-main { font-size: 0.8rem; }
+  .qb-main { font-size: 0.9rem; }
 }
 
 /* filters: a full-width row; the period note sits above the bar's bottom rule */

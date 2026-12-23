@@ -130,8 +130,8 @@ const shareUrl = () => `${location.origin}/quiz/#${encodeScore(total())}`;
 
 async function shareResult() {
   const t = total();
-  const text = `Ich habe beim ParlStats-Weihnachtsquiz ${t} von ${maxTotal()} Punkten geholt (${rating(t, maxTotal()).title}). Wie gut kennen Sie den Bundestag?`;
-  const res = await share({ title: "Das ParlStats-Weihnachtsquiz", text, url: shareUrl() });
+  const text = `Ich habe bei ParlStats Quiz-mas ${t} von ${maxTotal()} Punkten geholt (${rating(t, maxTotal()).title}). Wie gut kennen Sie den Bundestag?`;
+  const res = await share({ title: "ParlStats Quiz-mas", text, url: shareUrl() });
   $("#res-status").textContent = SHARE_STATUS[res] ?? "";
 }
 
