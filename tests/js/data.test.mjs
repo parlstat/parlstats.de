@@ -174,7 +174,8 @@ test("typical week: median of the complete weeks with two or more days", { skip 
     assert.equal(typ.n, weeks.length, lp);
     assert.ok(typ.n > 10, `${lp}: zu wenige Wochen`);
     const reden = weeks.map((p) => T[p.key].reden);
-    assert.equal(reden.filter((v) => v < typ.reden).length, reden.filter((v) => v > typ.reden).length, `${lp}: kein Median`);
+    // median: at most half below and at most half above (weeks with equal counts tie at the median)
+    assert.ok(reden.filter((v) => v < typ.reden).length <= reden.length / 2 && reden.filter((v) => v > typ.reden).length <= reden.length / 2, `${lp}: kein Median`);
   }
 });
 
