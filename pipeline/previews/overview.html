@@ -1,0 +1,34 @@
+<!doctype html>
+<!-- Link preview of the start page and the period overviews (1200×630), rendered by
+     pipeline/07_build_site.py. {{…}} is filled in there. The skyline is real data: words per
+     sitting day. Platforms lay the page title over the lower left corner, so no text there. -->
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<link rel="stylesheet" href="/fonts/fonts.css">
+<style>
+  * { box-sizing: border-box; margin: 0; }
+  body { position: relative; width: 1200px; height: 630px; overflow: hidden; background: #1e2463; color: #ffffff; font-family: "Inter", sans-serif; }
+  .skyline { position: absolute; left: 0; bottom: 0; width: 1200px; height: 190px; }
+  .home .skyline { height: 140px; }
+  .skyline path { fill: #5a64b8; }
+  .in { position: absolute; inset: 52px 64px auto; }
+  .logo { display: block; height: 84px; }
+  .home .logo { height: 142px; }
+  h1 { margin-top: 40px; font: 700 78px/1.05 "ParlStats Serif", Georgia, serif; letter-spacing: -0.01em; white-space: nowrap; }
+  .home h1 { margin-top: 34px; font: 600 40px/1.25 "Inter", sans-serif; letter-spacing: -0.02em; white-space: normal; }
+  .figures { display: flex; gap: 60px; margin-top: 38px; }
+  .home .figures { margin-top: 30px; }
+  .figures b { display: block; font: 700 58px/1.1 "Inter", sans-serif; letter-spacing: -0.03em; font-variant-numeric: tabular-nums; }
+  .figures span { font: 500 25px/1.3 "Inter", sans-serif; color: #c9cdf0; }
+</style>
+</head>
+<body class="{{CLASS}}">
+  <svg class="skyline" viewBox="0 0 1200 190" preserveAspectRatio="none"><path d="{{SKYLINE}}"/></svg>
+  <div class="in">
+    <img class="logo" src="/brand/parlstats-logo-negativ.svg" alt="">
+    <h1>{{TITLE}}</h1>
+    <div class="figures">{{FIGURES}}</div>
+  </div>
+</body>
+</html>

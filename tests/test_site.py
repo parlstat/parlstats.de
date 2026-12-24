@@ -75,9 +75,21 @@ def test_link_preview_tags(kind):
 
 
 def test_preview_images_have_og_size():
-    for path in ("og.png", "jahr/2026/meiste-reden/kachel.png", "abgeordnete/11003231/kachel.png"):
+    for path in ("og.png", "quiz/vorschau.png", "jahr/2026/vorschau.png", "wp/21/vorschau.png", "gesamt/vorschau.png",
+                 "jahr/2026/meiste-reden/kachel.png", "abgeordnete/11003231/kachel.png"):
         with Image.open(SITE_DIR / path) as im:
             assert im.size == (1200, 630), path
+
+
+def test_every_preview_image_exists():
+    """og:image of every page points to a file; overviews and the quiz do not share the start page's image."""
+    for path, page in pages().items():
+        image = meta(page, "og:image")
+        assert image and (SITE_DIR / image.removeprefix(SITE + "/")).is_file(), f"/{path}: {image}"
+        if path not in ("", "kacheln/"):
+            assert image != f"{SITE}/og.png", path
+    assert meta(pages()["jahr/2026/"], "og:image") == f"{SITE}/jahr/2026/vorschau.png"
+    assert not list(SITE_DIR.glob("_preview*")), "Reste der Vorschaubild-Erzeugung"
 
 
 def test_no_dead_internal_links():

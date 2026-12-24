@@ -1175,9 +1175,6 @@ async function runExport(mode) {
     out.factions = D.factions.map((name, i) => ({ name, slug: facSlug(i) }));
     out.meta = { generated: D.meta.generated, coverage: D.meta.coverage, sources: D.meta.sources };
     out.persons = D.persons.id.length;
-    const cov = D.meta.coverage;
-    out.home = png({ id: "start", headline: "Statistiken aus dem Parlamentsalltag",
-      big: n(D.sessions.date.length), unit: "Sitzungen ausgewertet", sub: `${fmtDate(cov.start)} bis ${fmtDate(cov.end)}` });
   } else if (mode === "period") {
     // key=2026 or key=2026-47,2026-48,… (weeks are exported in batches)
     const type = q.get("type");
@@ -1187,6 +1184,12 @@ async function runExport(mode) {
         A = aggregate(D, state);
         const tiles = f < 0 ? allTiles() : METRICS.map((m) => speakerTile(m.id)).filter(Boolean);
         for (const t of tiles) out.entries.push(entry(t, st));
+        // figures for the preview image of the period overview (weeks use their week tile)
+        if (f < 0 && type !== "week") {
+          const P = A.plenum;
+          out.summary = { path: periodPath(type, key), reden: P.totals.reden, words: P.totals.words,
+            calls: P.totals.calls, days: P.days.map((d) => d.words) };
+        }
       }
     }
   } else if (mode === "persons") {

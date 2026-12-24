@@ -16,7 +16,10 @@ The tiles are rendered by the dashboard itself (web/js/app.js, ?export=…) in h
 Chromium, so pages and the share dialog always show the same picture. Paths come from the
 same function the share dialog uses (tilePath in app.js).
 
-Input:  web/ (incl. web/data/stats.json)
+Start page, period overviews (vorschau.png) and the quiz have no tile; their preview images are
+HTML templates (pipeline/previews/) photographed by the same browser.
+
+Input:  web/ (incl. web/data/stats.json), pipeline/previews/
 Output: dist/site/ = web/ + generated pages, CNAME, robots.txt, sitemap.xml, 404.html, og.png
 
 Requires a headless Chromium (CHROME_BIN or Playwright's chrome-headless-shell) and Pillow.
@@ -36,6 +39,7 @@ import os
 import re
 import shutil
 import subprocess
+import tempfile
 import threading
 from concurrent.futures import ProcessPoolExecutor, ThreadPoolExecutor
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
@@ -47,6 +51,7 @@ from PIL import Image
 ROOT = Path(__file__).resolve().parent.parent
 WEB = ROOT / "web"
 OUT = ROOT / "dist" / "site"
+PREVIEWS = ROOT / "pipeline" / "previews"
 SITE = "https://parlstats.de"
 DOMAIN = "parlstats.de"
 CONTACT = "kontakt@parlstats.de"   # feedback and error reports (also web/js/share.js, impressum)
@@ -103,6 +108,53 @@ def write_png(data_url: str, path: Path) -> None:
     im = Image.open(io.BytesIO(base64.b64decode(data_url.split(",", 1)[1]))).convert("RGB")
     path.parent.mkdir(parents=True, exist_ok=True)
     im.quantize(colors=128, method=Image.Quantize.MEDIANCUT).save(path, optimize=True)
+
+
+# --- preview images without a tile (start page, period overviews, quiz) -----------------------------
+
+def fill(template: str, values: dict[str, str]) -> str:
+    page = (PREVIEWS / template).read_text(encoding="utf-8")
+    page = re.sub(r"<!--.*?-->", "", page, flags=re.S)
+    return re.sub(r"\{\{(\w+)\}\}", lambda m: values[m.group(1)], page)
+
+
+def compact(v: int) -> str:
+    """German short form: 9.876, 12,3 Mio."""
+    return f"{v / 1e6:.1f} Mio.".replace(".", ",", 1) if v >= 1e6 else f"{v:,}".replace(",", ".")
+
+
+def skyline(days: list[int], columns: int = 100, width: int = 1200, height: int = 190) -> str:
+    """Words per sitting day as an SVG path of bars; long periods are averaged into columns."""
+    k = min(columns, len(days))
+    cols = [days[i * len(days) // k:(i + 1) * len(days) // k] for i in range(k)]
+    values = [sum(c) / len(c) for c in cols]
+    top, step = max(values), width / k
+    gap = min(3, step * 0.25)
+    return "".join(f"M{i * step:.1f} {height}v{-height * v / top:.1f}h{step - gap:.1f}V{height}z" for i, v in enumerate(values))
+
+
+def overview_preview(summary: dict, label: str, home: bool) -> str:
+    title = "Wer redet am meisten, wer ruft dazwischen?<br>Der Bundestag in Zahlen." if home else e(label)
+    figures = [("Reden", summary["reden"]), ("Zwischenrufe", summary["calls"]), ("gesprochene Wörter", summary["words"])]
+    return fill("overview.html", {
+        "CLASS": "home" if home else "period", "TITLE": title, "SKYLINE": skyline(summary["days"]),
+        "FIGURES": "".join(f"<div><b>{compact(v)}</b><span>{name}</span></div>" for name, v in figures)})
+
+
+def screenshot(browser: str, base: str, page: str, path: Path) -> None:
+    """Photograph a 1200×630 page. The window is taller and the image cropped, because headless
+    Chrome counts its toolbar into the window size (chrome-headless-shell does not)."""
+    with tempfile.TemporaryDirectory(dir=OUT, prefix="_preview") as tmp:   # inside OUT: same server, /fonts and /brand
+        (Path(tmp) / "index.html").write_text(page, encoding="utf-8")
+        shot = Path(tmp) / "shot.png"
+        r = subprocess.run([browser, "--no-sandbox", "--headless", "--disable-gpu", "--hide-scrollbars",
+                            "--force-device-scale-factor=1", "--virtual-time-budget=10000", "--window-size=1200,900",
+                            f"--screenshot={shot}", f"{base}/{Path(tmp).name}/"], capture_output=True, text=True, timeout=120)
+        if not shot.exists():
+            raise RuntimeError(f"Vorschaubild {path} fehlgeschlagen: {r.stderr[-800:]}")
+        path.parent.mkdir(parents=True, exist_ok=True)
+        with Image.open(shot) as im:
+            im.convert("RGB").crop((0, 0, 1200, 630)).quantize(colors=256, method=Image.Quantize.MEDIANCUT).save(path, optimize=True)
 
 
 # --- page templates ------------------------------------------------------------------------------
@@ -226,7 +278,8 @@ def tile_page(t: dict, group: list[dict], period: dict, meta: dict) -> str:
 
 def period_page(period: dict, base: list[dict], by_faction: dict, factions: list[dict], meta: dict) -> str:
     url = f"{SITE}/{period['path']}"
-    first = base[0] if base else None
+    # weeks: the week tile; everything else has its own overview image (overview_preview)
+    image = f"{SITE}/{base[0]['path']}kachel.png" if period["type"] == "week" else f"{url}vorschau.png"
     note = f'<p class="note">{e(period["note"])}</p>' if period.get("note") else ""
     dash = "?" + period["path"].strip("/").replace("/", "=")          # wp/21/ -> ?wp=21
     fac = []
@@ -237,7 +290,7 @@ def period_page(period: dict, base: list[dict], by_faction: dict, factions: list
             fac.append(f'<h3>{e(f["name"])}</h3><ul class="link-list">{links}</ul>')
     desc = f"Statistiken zum Bundestagsplenum, {period['label']}: Reden, Zwischenrufe, Sitzungstage und Fraktionen als teilbare Kacheln."
     by_fac = f'<h2>Ranglisten je Fraktion</h2>\n    <div class="period-groups">{"".join(fac)}</div>' if fac else ""
-    return head(f"{period['label']} · ParlStats", desc, url, f"{SITE}/{first['path']}kachel.png" if first else f"{SITE}/og.png",
+    return head(f"{period['label']} · ParlStats", desc, url, image,
                 f"Kacheln {period['label']}") + f"""
   <main class="wrap page">
     <nav class="crumbs" aria-label="Pfad"><a href="/">Start</a> › <a href="/kacheln/">Alle Kacheln</a></nav>
@@ -356,6 +409,17 @@ def main() -> None:
             jobs += [f"export=persons&chunk={i}&of={PERSON_CHUNKS}" for i in range(PERSON_CHUNKS)]
         with ThreadPoolExecutor(args.jobs) as pool:
             results = list(pool.map(lambda q: export(browser, base, q), jobs))
+            labels = {p["path"]: p["label"] for p in periods}
+            summaries = [r["summary"] for r in results if r.get("summary")]
+            shots = [(overview_preview(s, labels[s["path"]], False), OUT / s["path"] / "vorschau.png") for s in summaries]
+            # start page: the whole data set, also when only some periods are built
+            whole = next(p for p in idx["periods"] if p["type"] == "all")
+            total = next((s for s in summaries if s["path"] == whole["path"]), None) \
+                or export(browser, base, f"export=period&type=all&key={whole['key']}")["summary"]
+            year = max(p["key"] for p in idx["periods"] if p["type"] == "year")   # as in quiz.js: newest calendar year
+            shots += [(overview_preview(total, whole["label"], True), OUT / "og.png"),
+                      (fill("quiz.html", {"YEAR": year}), OUT / "quiz" / "vorschau.png")]
+            list(pool.map(lambda s: screenshot(browser, base, *s), shots))
     finally:
         srv.shutdown()
 
@@ -367,7 +431,7 @@ def main() -> None:
     if dup or any(p is None for p in paths):
         raise SystemExit(f"Seitenpfade fehlerhaft: doppelt {sorted(dup)[:5]}, ohne Pfad {paths.count(None)}")
 
-    pngs = [(x["png"], OUT / x["path"] / "kachel.png") for x in entries] + [(idx["home"], OUT / "og.png")]
+    pngs = [(x["png"], OUT / x["path"] / "kachel.png") for x in entries]
     with ProcessPoolExecutor(os.cpu_count()) as pool:
         list(pool.map(write_png_job, pngs, chunksize=16))
 

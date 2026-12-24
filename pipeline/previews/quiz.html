@@ -1,0 +1,38 @@
+<!doctype html>
+<!-- Link preview of the holiday quiz (web/quiz/, 1200×630), rendered by pipeline/07_build_site.py.
+     {{YEAR}} = the calendar year the quiz asks about. Colours as in web/css/quiz.css. The question is
+     one of the seven (quiz-questions.js, "zwischenrufe"); the answer stays open. Everything important
+     sits in the middle: some apps crop to a square, others lay the page title over the lower left. -->
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<link rel="stylesheet" href="/fonts/fonts.css">
+<style>
+  * { box-sizing: border-box; margin: 0; }
+  body { position: relative; width: 1200px; height: 630px; overflow: hidden; text-align: center; color: #fbf6ea; font-family: "Inter", sans-serif;
+    background: radial-gradient(ellipse at 50% 0%, #2a3180 0%, #12174a 62%, #0b0f33 100%); }
+  .deco { position: absolute; inset: 0; }
+  .in { position: absolute; inset: 92px 0 auto; }
+  h1 { position: relative; display: inline-block; font: 700 104px/1 "ParlStats Serif", Georgia, serif; letter-spacing: -0.015em; white-space: nowrap; }
+  .hat { position: absolute; left: -44px; top: -46px; width: 104px; transform: rotate(-24deg); }
+  .lede { margin-top: 16px; font: 600 33px/1.3 "Inter", sans-serif; color: #e9b949; }
+  .card { position: relative; width: 780px; margin: 32px auto 0; padding: 36px 40px 18px; overflow: hidden; border-radius: 18px;
+    background: #fbf6ea; color: #1e2463; box-shadow: 0 0 0 4px #e9b949 inset, 0 18px 50px #00000066; }
+  .card::before { content: ""; position: absolute; inset: 0 0 auto; height: 14px; background: repeating-linear-gradient(-45deg, #b3262f 0 14px, #ffffff 14px 28px); }
+  .card p { font: 700 38px/1.22 "ParlStats Serif", Georgia, serif; }
+  .card b { display: block; margin-top: 2px; font: 700 132px/1 "ParlStats Serif", Georgia, serif; color: #b3262f; }
+</style>
+</head>
+<body>
+  <svg class="deco" viewBox="0 0 1200 630">
+    <g fill="#ffffff"><circle cx="580" cy="73" r="3.5" opacity="0.9"/><circle cx="68" cy="278" r="2.5" opacity="0.7"/><circle cx="142" cy="378" r="1.5" opacity="0.5"/><circle cx="313" cy="561" r="2.5" opacity="0.7"/><circle cx="1151" cy="340" r="2" opacity="0.35"/><circle cx="1180" cy="566" r="2" opacity="0.5"/><circle cx="974" cy="577" r="2.5" opacity="0.5"/><circle cx="1089" cy="308" r="1.5" opacity="0.5"/><circle cx="136" cy="540" r="2.5" opacity="0.7"/><circle cx="118" cy="521" r="2.5" opacity="0.9"/><circle cx="1180" cy="596" r="3.5" opacity="0.9"/><circle cx="1185" cy="77" r="2.5" opacity="0.35"/><circle cx="652" cy="68" r="3.5" opacity="0.35"/><circle cx="48" cy="630" r="3.5" opacity="0.35"/><circle cx="1070" cy="568" r="5" opacity="0.7"/><circle cx="391" cy="603" r="2" opacity="0.5"/><circle cx="128" cy="252" r="2" opacity="0.9"/><circle cx="1154" cy="546" r="5" opacity="0.7"/><circle cx="1190" cy="304" r="2.5" opacity="0.7"/><circle cx="60" cy="307" r="2.5" opacity="0.7"/><circle cx="618" cy="614" r="1.5" opacity="0.7"/><circle cx="233" cy="592" r="2" opacity="0.7"/><circle cx="990" cy="64" r="2" opacity="0.9"/><circle cx="1184" cy="266" r="2.5" opacity="0.5"/><circle cx="336" cy="609" r="1.5" opacity="0.7"/><circle cx="283" cy="630" r="1.5" opacity="0.5"/><circle cx="351" cy="60" r="2.5" opacity="0.9"/><circle cx="89" cy="190" r="2" opacity="0.7"/><circle cx="1067" cy="178" r="2.5" opacity="0.35"/><circle cx="21" cy="189" r="2.5" opacity="0.9"/><circle cx="290" cy="596" r="1.5" opacity="0.7"/></g>
+    <path d="M0 8 Q100 78 200 8 Q300 78 400 8 Q500 78 600 8 Q700 78 800 8 Q900 78 1000 8 Q1100 78 1200 8" fill="none" stroke="#2f6b46" stroke-width="9" stroke-linecap="round"/>
+    <circle cx="50" cy="36" r="10" fill="#d8323d"/><circle cx="100" cy="47" r="12" fill="#e9b949"/><circle cx="150" cy="36" r="10" fill="#6fb2e8"/><circle cx="250" cy="36" r="10" fill="#d8323d"/><circle cx="300" cy="47" r="12" fill="#e9b949"/><circle cx="350" cy="36" r="10" fill="#6fb2e8"/><circle cx="450" cy="36" r="10" fill="#d8323d"/><circle cx="500" cy="47" r="12" fill="#e9b949"/><circle cx="550" cy="36" r="10" fill="#6fb2e8"/><circle cx="650" cy="36" r="10" fill="#d8323d"/><circle cx="700" cy="47" r="12" fill="#e9b949"/><circle cx="750" cy="36" r="10" fill="#6fb2e8"/><circle cx="850" cy="36" r="10" fill="#d8323d"/><circle cx="900" cy="47" r="12" fill="#e9b949"/><circle cx="950" cy="36" r="10" fill="#6fb2e8"/><circle cx="1050" cy="36" r="10" fill="#d8323d"/><circle cx="1100" cy="47" r="12" fill="#e9b949"/><circle cx="1150" cy="36" r="10" fill="#6fb2e8"/>
+  </svg>
+  <div class="in">
+    <h1>ParlStats Quiz-mas<svg class="hat" viewBox="0 0 100 80"><path d="M14 60 C 22 30, 46 8, 72 12 C 84 14, 92 26, 90 38 C 80 30, 70 30, 64 36 C 70 44, 78 52, 84 60 Z" fill="#c62832" stroke="#8f1b23" stroke-width="1.5"/><g fill="#ffffff"><circle cx="90" cy="40" r="9"/><rect x="6" y="54" width="84" height="18" rx="9" transform="rotate(-6 48 63)"/></g></svg></h1>
+    <p class="lede">7 Schätzfragen zum Bundestagsjahr {{YEAR}}</p>
+    <div class="card"><p>Wie viele Zwischenrufe verzeichnen die&nbsp;Protokolle {{YEAR}}?</p><b>?</b></div>
+  </div>
+</body>
+</html>

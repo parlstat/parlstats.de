@@ -199,7 +199,6 @@ def test_export_index_lists_periods(base_url):
     paths = {p["path"] for p in idx["periods"]}
     assert {"wp/21/", "jahr/2026/", "pj/2025-26/"} <= paths
     assert [f["slug"] for f in idx["factions"]][:2] == ["cdu-csu", "spd"]
-    assert idx["home"].startswith("data:image/png;base64,")
 
 
 def test_export_period_paths(base_url):
@@ -209,6 +208,10 @@ def test_export_period_paths(base_url):
     assert "jahr/2024/meiste-reden/" in paths and "jahr/2024/meiste-reden/spd/" in paths
     assert "jahr/2024/lauteste-fraktion/" in paths and "jahr/2024/lauteste-fraktion/spd/" not in paths
     assert all(x["png"].startswith("data:image/png") for x in out["entries"])
+    # figures for the preview image of the period overview
+    summary = out["summary"]
+    assert summary["path"] == "jahr/2024/" and len(summary["days"]) > 50
+    assert all(summary[k] > 0 for k in ("reden", "words", "calls"))
 
 
 def test_feedback_links(base_url):
